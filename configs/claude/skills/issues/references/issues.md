@@ -2,10 +2,11 @@
 
 > Purpose
 >
-> The one place that says when a skill or command files or updates an issue,
-> on GitHub or Linear: which labels it carries, how its title and body read, and
-> the checks before and after filing. Every other file that files issues points
-> here. The canonical label list in §4 is also read by
+> The one place that says how an issue is filed or updated, on GitHub or
+> Linear: when, which labels it carries, how its title and body read, and the
+> checks before and after filing. It belongs to the `issues` skill, so a plain
+> request to file a ticket loads it as well as the engineering-team skill,
+> `/done` and `/prompt`. Every other file that files issues points here. The canonical label list in §4 is also read by
 > `scripts/issue_labels.py`, so it exists only here.
 
 ## 1. When to file an issue
@@ -27,7 +28,10 @@ File an issue for work this run leaves undone, at the moment it is left undone:
    its severity and grade. A lane worker writes them in its own `status-<lane>.md`
    instead. `/done` files them in its follow-up issues phase. Outside an
    engineering-team run, `/done` files the follow-ups it finds itself.
-4. **Work that a generated prompt hands to another session**, from `/prompt`, a
+4. **The user asks for one**, in any words: "file a ticket", "make a Linear
+   issue for this", "raise a bug". Every rule below applies to it as it does
+   to an issue a skill files.
+5. **Work that a generated prompt hands to another session**, from `/prompt`, a
    lane hand-off, or Phase 4's next-unit prompt. The prompt names the open
    issue that covers the work, or a tracking issue filed for it before the
    prompt is written (§10).
@@ -45,13 +49,22 @@ Every line in it is optional:
 - Team: ENG
 - Project: Billing
 - Areas: api, ui, infra
+- Labels: `app` group value `Billing`, beside the type label
 - Titles: `Area: claim`
+- Links: full GitHub URLs, never a bare `#<n>`
 ```
 
 - `Tracker:` is `GitHub` (the default) or `Linear`. On Linear, follow §9.
 - `Team:` and `Project:` are Linear's team key and an optional project.
 - `Areas:` lists the area labels (§3).
+- `Labels:` names labels every issue in this project carries, beside the
+  scheme's (§3). Add them on every issue. They must already exist, as any label
+  must (§9.2).
 - `Titles:` states the title convention (§5).
+- `Links:` says how to link the repo's issues and PRs from the tracker (§9.3).
+
+Any other line in the section is a project rule too, such as who to ask before
+filing. Follow it.
 
 With no `Tracker:` line, file on GitHub. If the repo has no GitHub remote or has
 issues turned off, ask the user where follow-ups go, and offer to write the
@@ -73,6 +86,11 @@ issues turned off, ask the user where follow-ups go, and offer to write the
   neither GitHub nor Linear. Write the follow-ups in the summary instead, each in
   the shape of §6, so the user can paste it.
 
+**Ask before filing many.** Before filing more than three issues in one go,
+show the user the count and the titles and file only on a yes, even when a plan
+approved them in principle. A shared board fills fast, and a surprise batch is
+hard to take back. Comments and updates on existing issues need no yes.
+
 **Batch Low findings.** Out-of-scope findings graded Low that share a type go in
 one issue with a checklist, labelled `severity: low`. Medium and above always get
 an issue each.
@@ -89,13 +107,14 @@ Every issue carries:
    `maintenance` issue, the severity is the cost of leaving it undone. Grade a
    follow-up that has no severity yet with the same rubric before filing it.
 3. **Zero or more concern labels**: `security`, `reliability`, `performance`.
-4. **Zero or more area labels.** Take areas from the `Areas:` line of the
+4. **The project's own labels** from the `Labels:` line (§1), on every issue.
+5. **Zero or more area labels.** Take areas from the `Areas:` line of the
    project's `CLAUDE.md` (§1). If there is none, take them
    from the repo's existing labels (`gh label list`) that are neither scheme
    labels nor GitHub's triage defaults (`duplicate`, `good first issue`,
    `help wanted`, `invalid`, `question`, `wontfix`). Never invent an area. If an
    issue needs one that does not exist yet, ask the user.
-5. **Nothing else.** GitHub's triage defaults are for the user to apply.
+6. **Nothing else.** GitHub's triage defaults are for the user to apply.
 
 A **[SUSPECTED] finding is filed as `investigation`**, whatever its type would be
 if it were true. Its severity is still the cost if it is true. The body states
@@ -289,7 +308,7 @@ which is about 30 lines.
 
 ---
 
-Not fixed now: <out of scope for run <run-id> | W<n> abandoned: <why> | found by /done, left for later> · Found by: <engineering-team run <run-id> | /done on <branch>>, <YYYY-MM-DD>
+Not fixed now: <out of scope for run <run-id> | W<n> abandoned: <why> | found by /done, left for later | filed at the user's request> · Found by: <engineering-team run <run-id> | /done on <branch> | the user, in a session on <branch>>, <YYYY-MM-DD>
 ````
 
 `issue_labels.py` checks the shape: a body fails if its first section is not
@@ -324,9 +343,9 @@ issue also gets milestone updates (§10.3).
    `Fixes <KEY-n>` on Linear (§9.3). An issue closed without a PR gets a comment
    whose TL;DR names what settled it.
 6. **Edit only a body this flow wrote.** A body whose footer says `Found by:
-   engineering-team run` or `Found by: /done` may be edited. On an issue a person
-   wrote, comment only, unless the user says yes. At work, a teammate's ticket
-   text is theirs.
+   engineering-team run`, `Found by: /done` or `Found by: the user, in a session`
+   may be edited. On an issue a person wrote, comment only, unless the user
+   says yes. At work, a teammate's ticket text is theirs.
 
 `issue_labels.py check-comment` checks a comment before it is posted, and
 `check` or `check-body` checks an edited body (§8, §9.3).
@@ -337,7 +356,7 @@ Run these from the repo's checkout, or add `--repo <owner>/<name>` to each
 command. `L` is the deployed script:
 
 ```bash
-L=~/.claude/skills/engineering-team/scripts/issue_labels.py
+L=~/.claude/skills/issues/scripts/issue_labels.py
 ```
 
 1. **Look for an existing issue.** Run
@@ -407,6 +426,13 @@ an issue needs a label that does not exist, ask the user.
 
 `--linear` on `check-body` and `check-comment` adds the checks of §9.4.
 
+**Links.** Never write a bare `#<n>` in a Linear issue or comment. Linear links
+it to whichever repo the team's GitHub integration names, which may not be this
+one. Write the full URL, such as
+`https://github.com/<owner>/<repo>/issues/<n>`, and follow the `Links:` line
+(§1) where there is one. Markdown link text that holds square brackets gets
+mangled, so put such text in a code span.
+
 1. **Find the team** from the `Team:` line (§1). Without one, list the teams and
    ask the user.
 2. **Look for an existing issue.** Search the team's open issues for the key
@@ -460,7 +486,7 @@ plain words outside code.
 ### 10.1 When
 
 Whenever a skill or command writes a prompt that hands work to another session
-(§1 item 4), the work has an issue:
+(§1 item 5), the work has an issue:
 
 1. **An open issue already covers it**: the prompt names it. Look in `run.yaml`
    (`tracking_issue:`, and `issue:` on units), the PR body, and the tracker
@@ -512,6 +538,11 @@ It follows §6 with a `## Plan` section in place of Evidence:
 TL;DR, and each Plan item is a checklist item whose ID carries its meaning.
 
 ### 10.3 Milestone updates
+
+These updates apply to any issue that covers the work in hand, not only a
+tracking issue a skill filed: when a session works on an issue the user named,
+it comments there at each milestone below without being asked. The people
+following the work read the tracker, not the chat.
 
 The session doing the work updates the tracking issue at each milestone, with a
 §7 comment and an edit that keeps the body's `Status:` line and checklist true.

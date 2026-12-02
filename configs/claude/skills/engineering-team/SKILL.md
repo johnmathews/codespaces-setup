@@ -157,7 +157,7 @@ phase: 3                  # 1 | 2 | 3 | 4 | complete
 scope: full               # evaluate | plan | full  (from the user's verb; set once, in Phase 1)
 goal: "Make the billing pages fast and correct again."   # one sentence; every sitrep opens with it
 done_when: "All plan units merged to main with CI green; docs updated"   # the definition of done: plain-words items, split by ;
-tracking_issue: "ENG-212"  # optional: the issue that tracks this run's work (references/issues.md §10)
+tracking_issue: "ENG-212"  # optional: the issue that tracks this run's work (the issues skill, references/issues.md §10)
 units:                    # mirrors the improvement plan's frontmatter; absent until Phase 2
   - { id: W1, status: done }
   - { id: W2, status: in-progress }
@@ -171,7 +171,7 @@ Four rules, and they are what make it worth having:
    `status: done` in `run.yaml` are written together, or the file is
    decoration. Same for entering a phase.
 2. **`abandoned` needs a reason** — `{ id: W3, status: abandoned, why: <one line> }`,
-   plus `issue: <n>` once it is filed (`references/issues.md` §1).
+   plus `issue: <n>` once it is filed (`~/.claude/skills/issues/references/issues.md` §1).
    This is what stops "blocked" masquerading as "not done" across a session
    boundary, and it is the durable half of the rule that no started unit may
    be left unaccounted for.
@@ -463,7 +463,7 @@ There is no machine-readable marker contract. Instead:
 
 - **Tracking issue:** once `run.yaml` names a `tracking_issue:`, every session
   working the run updates it at each milestone, and every prompt that hands
-  the work on names it (`references/issues.md` §10). A prompt that hands work
+  the work on names it (`~/.claude/skills/issues/references/issues.md` §10). A prompt that hands work
   on files one first if there is none.
 - **Progress:** announce work-unit starts and completions in plain prose
   ("Starting W1: <title>", "W1 done — full suite green"). Never leave a
@@ -570,12 +570,13 @@ Load these on demand when their topic becomes relevant:
   (lands by pull request, direct push or local only, and its environments),
   how to work it out when it is missing, and who writes it. The sitrep's
   shipping steps, `/merge-push` and `/done` read it.
-- `references/issues.md` — **filing and updating issues, on GitHub or
-  Linear**: when a run files one (out-of-scope findings, abandoned units,
-  unfixed follow-ups) and when it does not, the label scheme and canonical
-  label list, the title convention, the TL;DR-first body and its appendix,
-  how an update keeps the body true, and the checks before and after filing
-  with `scripts/issue_labels.py`.
+- `~/.claude/skills/issues/references/issues.md` (the `issues` skill) — **filing and updating
+  issues, on GitHub or Linear**: when a run files one (out-of-scope findings,
+  abandoned units, unfixed follow-ups) and when it does not, the label scheme,
+  the title convention, the TL;DR-first body, how an update keeps the body
+  true, and the checks before and after filing with that skill's
+  `scripts/issue_labels.py`. It is its own skill so that a plain "file a
+  ticket" outside a run loads the same rules.
 - `references/general-guidelines.md` — cross-cutting rules, verification
   integrity, how findings are graded, and the triage entry point for
   urgent reports.

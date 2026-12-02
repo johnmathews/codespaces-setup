@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""End-to-end tests for the engineering-team skill's scripts/issue_labels.py.
+"""End-to-end tests for the issues skill's scripts/issue_labels.py.
 
 Each test runs the real script against a fake `gh` (fake_gh.py, put first on
 PATH) whose repo state lives in a temporary JSON file, then asserts on the exit
 code, the output, the calls made and the state left behind. No network, no
 GitHub login, stdlib only, so it runs in CI.
 
-    python3 tests/engineering-team-issue-labels/run.py
+    python3 tests/issue-labels/run.py
 """
 
 import json
@@ -19,8 +19,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-SCRIPT = REPO / "configs/claude/skills/engineering-team/scripts/issue_labels.py"
-SCHEME = REPO / "configs/claude/skills/engineering-team/references/issues.md"
+SCRIPT = REPO / "configs/claude/skills/issues/scripts/issue_labels.py"
+SCHEME = REPO / "configs/claude/skills/issues/references/issues.md"
 
 SCHEME_NAMES = {
     "bug", "enhancement", "maintenance", "investigation", "documentation", "dependencies",

@@ -34,7 +34,7 @@ concurrent write to reconcile, so there is never a conflict to resolve.
 | `status-<lane>.md` | that one lane | its ticks, **surprises**, blockers |
 | `journal/YYMMDD-*.md` | that one lane (via `/done`) | the durable, committed record |
 | PR body and comments | that one lane | live progress, visible cross-session via `gh` |
-| Tracking issue body (`issues.md` §10) | coordinator | the plan's progress for readers outside the run; lanes only comment |
+| Tracking issue body (`~/.claude/skills/issues/references/issues.md` §10) | coordinator | the plan's progress for readers outside the run; lanes only comment |
 | Memory (auto-memory) | coordinator | cross-session recall; the hook a fresh session loads |
 
 No file is written by two sessions. That single fact is the whole trick.

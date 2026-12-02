@@ -10,6 +10,8 @@
 #   - skills/engineering-team  -> /engineering-team
 #   - skills/design-system     -> /design-system
 #   - skills/sitrep            -> /sitrep (status updates in any session)
+#   - skills/issues            -> filing and updating GitHub/Linear issues
+#                                 (engineering-team, /done and /prompt read it)
 #   - commands/done.md         -> /done
 #   - commands/merge-push.md   -> /merge-push
 #   - commands/prompt.md       -> /prompt
@@ -120,6 +122,7 @@ reap_stale_backups
 deploy_skill "${SRC_DIR}/skills/engineering-team" "${SKILLS_DIR}/engineering-team"
 deploy_skill "${SRC_DIR}/skills/design-system" "${SKILLS_DIR}/design-system"
 deploy_skill "${SRC_DIR}/skills/sitrep" "${SKILLS_DIR}/sitrep"
+deploy_skill "${SRC_DIR}/skills/issues" "${SKILLS_DIR}/issues"
 
 deploy_file "${SRC_DIR}/commands/done.md"       "${COMMANDS_DIR}/done.md"
 deploy_file "${SRC_DIR}/commands/merge-push.md" "${COMMANDS_DIR}/merge-push.md"

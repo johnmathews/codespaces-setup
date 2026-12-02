@@ -97,7 +97,7 @@ reason Step 1 exists.
 
 `/done`'s Phase 7a files this run's follow-ups as issues. Point it at
 `$RUN_DIR/follow-ups.md` and at every [SUSPECTED] finding the run did not
-settle, which is filed as `investigation` (`../references/issues.md`). An
+settle, which is filed as `investigation` (`~/.claude/skills/issues/references/issues.md`). An
 inline `/done` does the same.
 
 After `/done` (or its inline equivalent) completes, verify:
@@ -219,7 +219,7 @@ Present a brief summary to the user:
   identifier) and labels, grouped as out of scope, abandoned, and follow-up.
   Any follow-up that could not be filed (no tracker, issues turned off, a
   tracker other than GitHub or Linear) is listed here in full instead
-  (`../references/issues.md` §2).
+  (`~/.claude/skills/issues/references/issues.md` §2).
 
 Then close the run out — the four steps in "Closing a run" in `../SKILL.md`,
 performed in the **main checkout** (which is where `$RUN_DIR` lives — never
@@ -344,7 +344,7 @@ the codebase. Brief it like a smart colleague who just walked into the room.
 8. **Scope notes** — Any explicit out-of-scope items, credential / live-system
    warnings, or "don't bake X into this unit" guidance.
 9. **Issue** — the run's tracking issue, filed now if there is none, with the
-   instruction to update it at each milestone (`../references/issues.md` §10).
+   instruction to update it at each milestone (`~/.claude/skills/issues/references/issues.md` §10).
    Post this hand-over on it as a milestone before producing the prompt.
 
 **Tone:** the prompt is operational, not narrative. No lessons-learned

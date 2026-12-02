@@ -12,6 +12,10 @@ exists, and nothing catches it. The skill's own rule-ownership drift-scan
 stops at the skill boundary, so the commands' inbound links are unguarded. This is
 that missing guard.
 
+Paths into other vendored skills are checked too: any `~/.claude/skills/<name>/<path>`
+in a command or a skill doc must resolve under `configs/claude/skills/<name>/`, which
+is how engineering-team and the commands reach the `issues` skill.
+
 Check (HARD = non-zero exit): every skill-relative path a command file names —
 any `<subdir>/….md` whose first segment is a real top-level skill subdir, or a
 bare `SKILL.md`, with or without the deployed `~/.claude/skills/engineering-team/`
@@ -66,12 +70,40 @@ def extract_refs(text: str, pat: re.Pattern[str]) -> list[tuple[str, int]]:
     return out
 
 
+# A path into any vendored skill by its deployed prefix, such as
+# `~/.claude/skills/issues/references/issues.md`. The skill name picks the tree it
+# must resolve under. Any extension counts, so a moved script is caught too.
+DEPLOYED = re.compile(r"~/\.claude/skills/([a-z0-9-]+)/([A-Za-z0-9_./-]+\.[a-z]+)")
+
+
+def check_deployed_refs(text: str, skills_root: Path, where: str,
+                        skill: Path | None = None) -> tuple[list[str], str]:
+    """Check every deployed-prefix reference in `text` against the vendored skill it
+    names, and return the failures with the text those references masked out, so
+    the bare engineering-team pattern does not read `references/x.md` inside
+    `~/.claude/skills/<other>/references/x.md` as an engineering-team path. A path
+    naming `skill`'s own name resolves under `skill`, wherever that tree sits."""
+    failures: list[str] = []
+    masked: list[str] = []
+    for i, ln in enumerate(text.splitlines(), 1):
+        for m in DEPLOYED.finditer(ln):
+            name, rel = m.group(1), m.group(2).rstrip(".")
+            tree = skill if skill is not None and name == skill.name else skills_root / name
+            if not (tree / rel).is_file():
+                failures.append(f"{where}:{i}: cross-reference `~/.claude/skills/{name}/{rel}` "
+                                f"does not resolve under configs/claude/skills/{name}")
+        masked.append(DEPLOYED.sub("", ln))
+    return failures, "\n".join(masked)
+
+
 def check_command_links(skill: Path, commands: Path) -> list[str]:
     """One HARD failure string per dangling cross-reference. Empty = all resolve."""
     pat = ref_pattern(skill)
     failures: list[str] = []
     for cmd in sorted(commands.glob("*.md")):
-        for rel, lineno in extract_refs(cmd.read_text(), pat):
+        prefixed, rest = check_deployed_refs(cmd.read_text(), skill.parent, cmd.name)
+        failures += prefixed
+        for rel, lineno in extract_refs(rest, pat):
             if not (skill / rel).is_file():
                 failures.append(
                     f"{cmd.name}:{lineno}: cross-reference `{rel}` does not resolve "
@@ -80,28 +112,23 @@ def check_command_links(skill: Path, commands: Path) -> list[str]:
     return failures
 
 
-# Other vendored skills that point into engineering-team (the `sitrep` skill reads
-# its status-update rules and its context_usage.py). Only references carrying the
-# full deployed prefix count: a bare `SKILL.md` in another skill means that
-# skill's own file. Any extension counts, so a moved script is caught too.
+# Vendored skills that point into each other by deployed path: `sitrep` reads
+# engineering-team's status-update rules and its context_usage.py, and
+# engineering-team reads the `issues` skill's rules and script. Only references
+# carrying the full deployed prefix count: a bare `SKILL.md` in a skill means that
+# skill's own file.
 SKILLS_ROOT = REPO / "configs/claude/skills"
-PREFIXED = re.compile(r"~/\.claude/skills/engineering-team/([A-Za-z0-9_./-]+\.[a-z]+)")
 
 
 def check_skill_links(skill: Path, skills_root: Path) -> list[str]:
-    """One HARD failure per prefixed engineering-team path, in any other vendored
-    skill, that does not resolve under the skill."""
+    """One HARD failure per deployed-prefix path, in any vendored skill doc, that
+    does not resolve under the skill it names. Paths naming `skill` resolve under
+    `skill` itself, so a test can point the check at a temporary skills root."""
     failures: list[str] = []
     for doc in sorted(skills_root.glob("*/**/*.md")):
-        if skill in doc.parents:
-            continue
-        for i, ln in enumerate(doc.read_text().splitlines(), 1):
-            for m in PREFIXED.finditer(ln):
-                rel = m.group(1).rstrip(".")
-                if not (skill / rel).is_file():
-                    failures.append(
-                        f"{doc.relative_to(skills_root)}:{i}: cross-reference "
-                        f"`{DEPLOYED_PREFIX}{rel}` does not resolve under the skill")
+        found, _ = check_deployed_refs(doc.read_text(), skills_root,
+                                       doc.relative_to(skills_root).as_posix(), skill)
+        failures += found
     return failures
 
 
@@ -135,6 +162,21 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory() as td:
         (Path(td) / "bogus.md").write_text("Read references/does-not-exist.md now.\n")
         expect(bool(check_command_links(SKILL, Path(td))), "end-to-end dangling ref not caught")
+    # A deployed path into another vendored skill resolves under that skill, and its
+    # `references/...` tail is not misread as an engineering-team path.
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td) / "skills"
+        (root / "engineering-team" / "references").mkdir(parents=True)
+        (root / "issues" / "references").mkdir(parents=True)
+        (root / "issues" / "references" / "issues.md").write_text("x\n")
+        cmds = Path(td) / "commands"
+        cmds.mkdir()
+        (cmds / "ok.md").write_text("Read ~/.claude/skills/issues/references/issues.md.\n")
+        expect(not check_command_links(root / "engineering-team", cmds),
+               "a resolving other-skill path was false-flagged")
+        (cmds / "ok.md").write_text("Read ~/.claude/skills/issues/references/gone.md.\n")
+        expect(bool(check_command_links(root / "engineering-team", cmds)),
+               "a dangling other-skill path was not caught")
     expect(not check_command_links(SKILL, COMMANDS),
            f"real commands have dangling refs: {check_command_links(SKILL, COMMANDS)}")
 
