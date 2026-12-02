@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply and check the engineering-team issue label scheme and issue shape.
+"""Apply and check the issues skill's label scheme and issue shape.
 
 The scheme and its canonical label list live in one place,
 `references/issues.md` (§3 and the table in §4), as does the body shape (§6)

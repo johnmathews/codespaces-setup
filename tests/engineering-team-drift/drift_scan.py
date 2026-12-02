@@ -29,6 +29,10 @@ Checks (HARD = non-zero exit; WARN = printed, exit 0):
      file that never references the home file is *reported* — a restatement that
      should be a pointer is a judgement call, not a mechanical fault.
 
+The index also maps rules this skill reads from the `issues` skill. Those docs join
+the corpus under their deployed path (`~/.claude/skills/issues/...`), so B and C
+resolve them where they now live.
+
 This lives at repo level (not inside the skill): its value is skill-editing, not
 skill-use, so it must not deploy to `~/.claude`. But unlike the probe/triggering
 tests it is fully headless, so it runs in CI. Stdlib only.
@@ -50,6 +54,13 @@ REPO = HERE.parents[1]
 SKILL = REPO / "configs/claude/skills/engineering-team"
 INDEX = SKILL / "references/rule-ownership.md"
 COMMANDS = REPO / "configs/claude/commands"
+SKILLS_ROOT = REPO / "configs/claude/skills"
+# Other vendored skills that own rules this skill's index maps. Their docs join
+# the corpus keyed by deployed path (`~/.claude/skills/issues/references/issues.md`),
+# which is how the index and the signatures below name them.
+LINKED_SKILLS = ("issues",)
+DEPLOYED = "~/.claude/skills/"
+ISSUES_HOME = DEPLOYED + "issues/references/issues.md"
 
 # Curated invariants: name -> (home file relative to SKILL, signature regex that
 # must appear at the home). Kept small and load-bearing on purpose; extend it when
@@ -113,21 +124,21 @@ SIGNATURES: dict[str, tuple[str, str]] = {
     # Issue filing: the label scheme's two counting rules, the [SUSPECTED] ->
     # investigation mapping, the three evidence labels in the body, the TL;DR
     # that opens it, and the update rule that keeps that TL;DR true.
-    "issue-label-scheme": ("references/issues.md",
+    "issue-label-scheme": (ISSUES_HOME,
                            r"Exactly one type label.{0,400}Exactly one severity label"),
-    "suspected-is-investigation": ("references/issues.md",
+    "suspected-is-investigation": (ISSUES_HOME,
                                    r"\[SUSPECTED\] finding is filed as `investigation`"),
-    "issue-evidence-labels": ("references/issues.md",
+    "issue-evidence-labels": (ISSUES_HOME,
                               r"`Verified live:`.{0,200}`Read in repo:`.{0,200}`Inferred:`"),
     # The body opens with a TL;DR; an update edits the body when its TL;DR goes stale.
-    "issue-tldr-first": ("references/issues.md",
+    "issue-tldr-first": (ISSUES_HOME,
                          r"`## TL;DR`, always first"),
-    "issue-update-keeps-body-true": ("references/issues.md",
+    "issue-update-keeps-body-true": (ISSUES_HOME,
                                      r"When the update changes anything the TL;DR says"),
     # A Linear issue reads without the repo; every hand-over prompt names a tracking issue.
-    "linear-reads-without-repo": ("references/issues.md",
+    "linear-reads-without-repo": (ISSUES_HOME,
                                   r"Every internal reference carries its meaning at its first use"),
-    "prompt-names-tracking-issue": ("references/issues.md",
+    "prompt-names-tracking-issue": (ISSUES_HOME,
                                     r"Whenever a skill or command writes a prompt that hands work to another session"),
 }
 
@@ -155,6 +166,12 @@ def skill_docs() -> dict[str, str]:
         if rel.startswith(("scripts/", "design/")):
             continue
         out[rel] = p.read_text()
+    for name in LINKED_SKILLS:
+        root = SKILLS_ROOT / name
+        for p in sorted(root.rglob("*.md")):
+            rel = p.relative_to(root).as_posix()
+            if not rel.startswith(("scripts/", "design/")):
+                out[f"{DEPLOYED}{name}/{rel}"] = p.read_text()
     return out
 
 
@@ -247,7 +264,7 @@ def check_worktree_idiom(docs: dict[str, str]) -> list[Finding]:
 # ---- check B: index home citations resolve --------------------------------
 
 _HOMED_IN = re.compile(r"^#{2,4}\s+Homed in\s+`([^`]+)`")
-_FILE_TOKEN = re.compile(r"`([A-Za-z0-9_./-]+\.md)`|\b(SKILL\.md)\b")
+_FILE_TOKEN = re.compile(r"`((?:~/\.claude/skills/)?[A-Za-z0-9_./-]+\.md)`|\b(SKILL\.md)\b")
 _CITATION = re.compile(r'§\s*\d*\s*"([^"]+)"')
 
 
@@ -286,7 +303,12 @@ def parse_home_citations(index_text: str) -> list[tuple[str, str, int]]:
 def resolve_skill_file(file: str, skill: Path) -> Path | None:
     """Resolve a cited file to a real skill doc. The index cites by full relative
     path (`references/foo.md`) or bare basename (`foo.md`, `SKILL.md`); both are
-    valid because skill basenames are unique. Ambiguous → None (a real fault)."""
+    valid because skill basenames are unique. A deployed path
+    (`~/.claude/skills/<name>/...`) resolves in that vendored skill. Ambiguous →
+    None (a real fault)."""
+    if file.startswith(DEPLOYED):
+        target = SKILLS_ROOT / file[len(DEPLOYED):]
+        return target if target.is_file() else None
     direct = skill / file
     if direct.is_file():
         return direct

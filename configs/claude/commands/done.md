@@ -327,7 +327,7 @@ milestone this session reached on it (§10.3 of the file below): a unit done, a 
 finished. Name it in the PR body, with a closing word (`Closes #<n>`, `Fixes <KEY-n>`) only when the PR finishes the
 plan.
 
-**Every rule for this phase lives in `~/.claude/skills/engineering-team/references/issues.md`**: which tracker, GitHub or
+**Every rule for this phase lives in `~/.claude/skills/issues/references/issues.md`**: which tracker, GitHub or
 Linear (§1), what is not an issue (§2), the labels (§3), the title (§5), the TL;DR-first body (§6), updating an issue
 (§7), the steps for GitHub (§8) and Linear (§9), and tracking issues (§10). Those steps check every body and comment with `issue_labels.py`
 before it is posted, and check again what landed. Do not file without them, and do not invent a label. If an area

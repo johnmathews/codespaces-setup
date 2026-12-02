@@ -1,8 +1,8 @@
-# engineering-team issue labels: script tests
+# issues skill: issue label script tests
 
-End-to-end tests for `configs/claude/skills/engineering-team/scripts/issue_labels.py`,
+End-to-end tests for `configs/claude/skills/issues/scripts/issue_labels.py`,
 the script that applies and checks the issue label scheme defined in the skill's
-`references/issues.md`.
+`configs/claude/skills/issues/references/issues.md`.
 
 ## 1. How it works
 
@@ -75,8 +75,8 @@ checks without `gh`.
 ## 3. Running it
 
 ```bash
-python3 tests/engineering-team-issue-labels/run.py
-python3 configs/claude/skills/engineering-team/scripts/issue_labels.py --selftest
+python3 tests/issue-labels/run.py
+python3 configs/claude/skills/issues/scripts/issue_labels.py --selftest
 ```
 
 `run.py` prints one line per test and exits 1 if any test fails.

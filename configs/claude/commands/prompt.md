@@ -88,7 +88,7 @@ it would otherwise lose:
 ## Step 3b — Make sure the work has an issue
 
 Every prompt that hands work on names the issue that tracks it, and the new session keeps that
-issue current. The rules live in `~/.claude/skills/engineering-team/references/issues.md` §10:
+issue current. The rules live in `~/.claude/skills/issues/references/issues.md` §10:
 
 1. **An open issue covers the work:** use it. If a person wrote it, comment on it and never edit its
    body (§7 item 6).
@@ -140,7 +140,7 @@ Use absolute paths everywhere in it. The prompt must be self-contained and inclu
 9. **Concrete next action:** the first thing the new session should do.
 10. **Issue:** the tracking issue's number or identifier and URL (or "No issue:" and why, from Step
     3b), with the instruction to post a milestone update on it at each milestone in
-    `~/.claude/skills/engineering-team/references/issues.md` §10.3, and to carry the issue into any
+    `~/.claude/skills/issues/references/issues.md` §10.3, and to carry the issue into any
     prompt it writes in turn.
 
 Keep it complete but not bloated: prefer pointing to on-disk artifacts over duplicating them.
