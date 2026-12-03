@@ -350,6 +350,15 @@ anti-doc-rot strategy — so living docs cannot silently drift:
   belongs in another document, and moving it is the fix.
 - **Runbook-executed-in-CI** — where a local-parity/setup runbook exists, make
   its steps the same steps CI runs, so a stale step turns CI red.
+- **ADR digest check** — a CI job that fails when `docs/adr/in-force.md`
+  (`documentation-model.md` §1.3) does not account for the ADR log: the log has
+  ADRs and no digest, an ADR is on no accounting line, an ADR is on two, or the
+  digest cites a number with no file. A project with no ADRs passes. Copy
+  `~/.claude/skills/engineering-team/scripts/check_adr_digest.py` and run it from CI, or port its
+  `check()` into the project's docs check. Either way, carry its self-test cases:
+  each failure has one, and a year such as 2026 must not read as an ADR.
+  Prove it on the project's own digest before relying on it: drop one number
+  from a copy and watch it go red.
 
 **Parse the date. A presence-only stamp check is decoration.** The obvious
 implementation greps for the three field labels and stops there — at which point

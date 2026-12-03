@@ -341,7 +341,11 @@ library projects.
 - **Assess the documentation model** against `../references/documentation-model.md`:
   is there a greppable record of *why* things are the way they are (an ADR log or
   equivalent), or does the reasoning live only in commit messages and someone's
-  memory? Is anything load-bearing undiscoverable — a correct doc that nothing links
+  memory? Where there is an ADR log, is there a digest of the decisions in force
+  (`docs/adr/in-force.md`, §1.3), and does a gate stop an ADR merging without it?
+  Run `~/.claude/skills/engineering-team/scripts/check_adr_digest.py <repo>` to measure it. A log
+  with no digest is a finding: report the ADR count, because that sizes the
+  catch-up. Is anything load-bearing undiscoverable — a correct doc that nothing links
   to is still a failure. Do living docs carry a status stamp, and — the question that
   matters — does any stamp's stated method actually support the kind of claim it
   certifies? A doc that says "verified against the other docs" has verified nothing

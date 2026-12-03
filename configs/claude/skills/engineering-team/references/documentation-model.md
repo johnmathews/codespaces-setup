@@ -65,6 +65,49 @@ when one of them changes.
 Rule of thumb: **RFC when a decision needs discussion before committing; ADR when
 a decision is made and is expensive to reverse.**
 
+### 1.3 The digest of decisions in force
+
+The ADR log answers "why?". It does not answer **"what is decided now?"**, because
+it is append-only and a supersession is usually recorded only in the newer ADR. To
+answer that question, a reader follows chains across every file. On one project
+that meant 362 records, and agents got it wrong.
+
+So every project with an ADR log keeps **`docs/adr/in-force.md`**: the decisions in
+force, grouped by topic. Each rule is a short bullet that names the ADRs holding it
+and the ones it replaced (`Replaced: 0020 §2 → 0021`). Each topic ends with its
+**accounting lines**, and every ADR appears on exactly one of them:
+
+```markdown
+- **In force:** 0003, 0011
+- **In force in part:** 0016
+- **Superseded:** 0020
+- **Proposed, in force:** 0040
+- **Proposed, not in force:** 0041
+```
+
+- **Read it first.** For "what is decided about X?", read the digest, then open
+  only the ADRs it names. The project's `CLAUDE.md` points there, in its table of
+  where the facts live.
+- **It is authoritative for nothing.** The ADR wins on why, and the spec wins on
+  what the system does now (§2). If the digest disagrees with either, fix the
+  digest.
+- **A gate keeps it current, not a stamp.** It lives in `docs/adr/`, which is
+  exempt from stamps (§3), and a `Covers: docs/adr/` line would mark it stale on
+  every new ADR. Instead CI fails when an ADR is on no accounting line or on two,
+  or when the digest cites a number with no file (`worktree.md` §"Documentation
+  gates"; a portable checker is `~/.claude/skills/engineering-team/scripts/check_adr_digest.py`).
+- **A new ADR updates the digest in the same PR.** Add its number to an accounting
+  line, rewrite the bullet it changes, and move any ADR it replaces to its new line.
+- **Start it with the first ADR.** Kept up one ADR at a time, it costs one line per
+  PR. Writing one for an existing log of hundreds is a whole planned unit, so a log
+  without a digest is a Phase 1 finding.
+- **Accept an ADR once its decision is built.** A `Proposed` status line on a
+  shipped decision makes the log misleading by itself, and the digest should not be
+  the only thing that corrects it. Until it is accepted, the digest lists it as
+  `Proposed, in force`.
+- **Retire nothing to make it shorter.** Superseded ADRs stay on their line. The
+  rule bullets carry the current decision. The accounting lines carry the whole log.
+
 ## 2. Authority precedence
 
 When documents disagree, this is the order. Do not negotiate it per-argument.
@@ -76,6 +119,8 @@ When documents disagree, this is the order. Do not negotiate it per-argument.
 4. **RFC** is historical reasoning. It never overrides a later ADR or the spec.
 5. **Journal** overrides nothing.
 6. **Explainer** overrides nothing.
+7. **The digest of decisions in force** (§1.3) overrides nothing. It is a guide
+   to the ADRs.
 
 ## 3. Living vs point-in-time — and why the split is drawn by path
 
@@ -168,7 +213,7 @@ per module.** If you cannot name the conceptual load it carries, don't write it.
   Point-in-time docs are exempt. A stamp records state and does not narrate: the
   evidence is linked, never inlined, and narrative goes to the document type that
   owns it — which is what the six types above are for.
-- **The README is the front door.** It links to the ADR index, the spec, and the
+- **The README is the front door.** It links to the ADR digest (§1.3), the spec, and the
   current plan. A document nothing links to is shadow inventory — discoverable
   only by someone who already knows it exists, which is nobody.
 - **Cross-references are clickable links**, so a reader can jump from a claim to
@@ -199,7 +244,7 @@ per module.** If you cannot name the conceptual load it carries, don't write it.
 
 The gates that enforce this model — link/anchor checking, the staleness check
 (**driven by change to what a doc covers**, with a long clock only for runtime
-claims), the stamp **size budget**, and the rule that each must ship with a test
+claims), the stamp **size budget**, the ADR digest check (§1.3), and the rule that each must ship with a test
 proving it goes red — are specified in `worktree.md` under
 "Documentation gates". The
 human half is Phase 3's "docs touched?" check, Phase 4's living-docs
