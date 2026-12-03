@@ -136,6 +136,11 @@ Launch subagents to develop specific improvement plans for different areas
 - For each doc gap, specify: what to document, where it goes, what to reference
 - For inaccurate docs, specify what's wrong and what the correct information is
 - Plan any new documentation files needed
+- If the project has an ADR log and no digest of the decisions in force
+  (`../references/documentation-model.md` §1.3), plan writing it as **its own unit**,
+  with the gate in the same unit. For a long log this is a large job: each ADR is
+  read and checked against the ones that replace it. Do not fold it into another
+  unit's doc updates.
 
 ### Step 3: Plan Review
 

@@ -125,7 +125,10 @@ stale: the README, the spec, runbooks, and any controls/security registers
    content belongs elsewhere* (routing table in
    `../references/documentation-model.md` §8). A session that appends one clause per pass is how a stamp
    becomes a wall of text nobody reads — including its warnings.
-4. If nothing living was affected, say so explicitly — do not let it pass
+4. If the branch adds or supersedes an ADR, confirm the digest of decisions in
+   force (`docs/adr/in-force.md`, `../references/documentation-model.md` §1.3)
+   states the new rule, not only the new number.
+5. If nothing living was affected, say so explicitly — do not let it pass
    silently. "No living docs affected by this change" is a required statement,
    not an omission.
 

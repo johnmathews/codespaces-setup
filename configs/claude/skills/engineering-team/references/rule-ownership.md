@@ -30,7 +30,7 @@
 | Home file | Owns (rule families) |
 |---|---|
 | `references/general-guidelines.md` | verification integrity (claim ≤ check, "green" is named, exemptions expire, caller can't verify callee); evidence grading + severity; disconfirmation; subagent independence / shared priors; structural-enforcement-over-policy; triage; Playwright/UI verification |
-| `references/documentation-model.md` | the six doc types; authority precedence; living-vs-point-in-time (split by path); heading numbering + stable IDs; the living-document **status stamp** incl. "method matches the claim" and the stamp size-budget *rule*; **shared-singleton docs** (one writer — automate or single-owner) |
+| `references/documentation-model.md` | the six doc types; the **ADR digest of decisions in force**; authority precedence; living-vs-point-in-time (split by path); heading numbering + stable IDs; the living-document **status stamp** incl. "method matches the claim" and the stamp size-budget *rule*; **shared-singleton docs** (one writer — automate or single-owner) |
 | `references/writing-style.md` | how everything the skill writes reads. The goal that no output reads as model-written; no first person, active voice, and the imperative mood for steps. Voice (shortest text that states each fact, plain literal words), rhythm (a person talking, "then" for steps), the banned punctuation, the machine-generated tells incl. contrast framing, **scannable by default** (lists over prose), the **detail budget** for read-through documents, and what a document must contain where the doc model does not say |
 | `references/voice-registers.md` | **who is reading**: the three registers and the path mapping that picks one; the person rule per register, including the `we` carve-out; the Briefing and Product register rules |
 | `references/specialists.md` | the **conditional roles**: default-off, trigger-on-a-fact, announce-with-the-trigger, addition-not-a-resize, evaluation-only; each specialist's boundary and evidence ceiling |
@@ -74,6 +74,7 @@ should point here.
 | Heading numbering (decimal, one H1) and stable IDs (`D1`/`W3`/`F7`) | §7 "Heading numbering and stable IDs" | `SKILL.md` §"Writing documentation"; phase docs; `multi-session.md` (stable W-ids) |
 | Living vs point-in-time is drawn by path (`journal/`, `docs/adr/`, `docs/rfc/` are exempt) | §3 | `worktree.md` (gate excludes by path) |
 | A finding cited outside its run is carried, not pointed at — an ADR/spec states the measurement, date and sha rather than citing a run artifact | §5 "Conventions common to all docs" | `SKILL.md` §"The run directory" (why run artifacts do not survive); phase 1 (findings are authored there) |
+| Every ADR log keeps a digest of decisions in force (`docs/adr/in-force.md`), authoritative for nothing; every ADR on exactly one accounting line; a new ADR updates it in the same PR; kept current by a gate, not a stamp | §1.3 "The digest of decisions in force" | `worktree.md` §"Documentation gates" (the gate); `scripts/check_adr_digest.py` (the portable checker); phases 1–4 |
 | A shared-singleton doc must have one writer — automate from the source of truth or single-owner, never per-feature sessions | §9 "Shared-singleton living docs" | `worktree.md` §"Documentation gates" (the freshness-gate blind spot) |
 
 ### Homed in `writing-style.md`
