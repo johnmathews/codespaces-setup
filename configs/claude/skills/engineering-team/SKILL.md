@@ -541,7 +541,8 @@ Load these on demand when their topic becomes relevant:
 - `references/workflows.md` — Build vs Discussion overview.
 - `references/worktree.md` — working directory invariants, worktree
   isolation, linter detection, and the CI-gate laws.
-- `references/documentation-model.md` — the six document types, authority
+- `references/documentation-model.md` — the six document types, the **digest of
+  ADRs in force** (`docs/adr/in-force.md`, kept current by a gate), authority
   precedence, explainers, the documentation gates, **and how to write a doc**:
   heading numbering, stable IDs, and the living-document status stamp.
 - `references/writing-style.md` — how documentation should **read**: the two hard
