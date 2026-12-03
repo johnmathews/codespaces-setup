@@ -13,6 +13,9 @@ name: ci
 #                       check_footprint (a branch's diff against its units'
 #                       declared paths). Their selftests are their test, and a gate whose
 #                       tests never run is the decoration that skill has a name for.
+#                       It also ships check_adr_digest, a gate projects copy: an
+#                       ADR log's digest of decisions in force must account for
+#                       every ADR. Its selftest runs here too.
 #   5. triggering test — headless selftest of the parsers in
 #                       tests/engineering-team-triggering/run.py and
 #                       tests/design-system-triggering/run.py. The skill's
@@ -138,6 +141,7 @@ jobs:
           python3 configs/claude/skills/engineering-team/scripts/check_plan.py --selftest
           python3 configs/claude/skills/engineering-team/scripts/check_board.py --selftest
           python3 configs/claude/skills/engineering-team/scripts/check_footprint.py --selftest
+          python3 configs/claude/skills/engineering-team/scripts/check_adr_digest.py --selftest
           python3 configs/claude/skills/engineering-team/scripts/context_usage.py --selftest
           python3 configs/claude/skills/engineering-team/scripts/model_usage.py --selftest
           python3 configs/claude/skills/issues/scripts/issue_labels.py --selftest

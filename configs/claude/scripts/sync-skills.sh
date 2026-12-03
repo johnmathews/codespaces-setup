@@ -457,14 +457,18 @@ fi
 # fails here rather than overwriting it. No --delete-branch: gh then also tries
 # to delete the local branch, which this worktree has checked out, and exits
 # non-zero AFTER the merge has landed. So the remote branch is deleted below,
-# and a non-zero exit is believed only once the PR reads as not merged.
+# and a non-zero exit is believed only once the PR reads as not merged. The
+# repo deletes a merged branch itself (delete_branch_on_merge), so this only
+# acts when that setting is off.
 if ! (cd "$WT" && gh pr merge "$pr_url" --squash --subject "$subject (#$(basename "$pr_url"))" --body "$body") >/dev/null 2>&1; then
   state="$(cd "$WT" && gh pr view "$pr_url" --json state -q .state 2>/dev/null || true)"
   [[ "$state" == MERGED ]] || die "the merge of $pr_url failed (worktree left at $WT)"
   log "note: gh pr merge exited non-zero, but $pr_url is merged; carrying on."
 fi
-git -C "$WT" push -q origin --delete "$BRANCH" >/dev/null 2>&1 ||
-  log "note: could not delete the remote branch $BRANCH; delete it by hand."
+if git -C "$WT" ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+  git -C "$WT" push -q origin --delete "$BRANCH" >/dev/null 2>&1 ||
+    log "note: could not delete the remote branch $BRANCH; delete it by hand."
+fi
 log "merged: $(cd "$WT" && gh pr view "$pr_url" --json mergeCommit -q .mergeCommit.oid | cut -c1-7)"
 
 # The base is the commit this machine's files equal: the synced branch, not

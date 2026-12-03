@@ -201,8 +201,20 @@ case "$1 $2" in
     printf 'smoke (universal:6)\tfail\t5m\thttps://example.invalid/2\n'
     exit 1
     ;;
-  "pr merge") touch "${FAKE_GH_MERGED}" ;;
-  "pr view") echo abcdef1234567 ;;
+  "pr merge")
+    # FAKE_MERGE_RC: gh's exit after merging; a real gh exits 1 when its
+    # local branch cleanup fails, though the merge has landed.
+    [[ " $* " == *" --delete-branch "* ]] && echo "fake gh: --delete-branch" >>"${FAKE_GH_LOG}"
+    [[ "${FAKE_MERGE_LANDS:-1}" == 1 ]] && touch "${FAKE_GH_MERGED}"
+    exit "${FAKE_MERGE_RC:-0}"
+    ;;
+  "pr view")
+    if [[ " $* " == *" state "* ]]; then
+      if [[ -f "${FAKE_GH_MERGED}" ]]; then echo MERGED; else echo OPEN; fi
+    else
+      echo abcdef1234567
+    fi
+    ;;
   *)
     echo "fake gh: unexpected: $*" >&2
     exit 1
@@ -228,6 +240,20 @@ run_fake_gh failure
 check "ci failed: exit 1" rc_is 1
 check "it merges nothing" test ! -f "${WORK}/merged"
 check "it says the ci workflow failed" out_has "CI \\(ci.yml\\) ended 'failure'"
+
+echo "9. a merge that errors after landing is a merge"
+fresh_home
+local_edits
+FAKE_MERGE_RC=1 run_fake_gh success
+check "gh errored but the PR merged: exit 0" rc_is 0
+check "it says it carried on" out_has "is merged; carrying on"
+check "it records the new base" out_has "Base is now"
+check "it never asks gh to delete the branch" bash -c "! grep -q -- '--delete-branch' '${WORK}/gh.log'"
+fresh_home
+local_edits
+FAKE_MERGE_RC=1 FAKE_MERGE_LANDS=0 run_fake_gh success
+check "gh errored and nothing merged: exit 1" rc_is 1
+check "it says the merge failed" out_has "the merge of .* failed"
 
 for wt in $(git -C "${WORK}/repo" worktree list --porcelain | awk '/^worktree /{print $2}' | tail -n +2); do
   git -C "${WORK}/repo" worktree remove --force "${wt}"
