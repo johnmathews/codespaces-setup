@@ -45,8 +45,8 @@ an evaluation-only run — no step existed anywhere that would remove them.
 ### Step 0: Show it running locally (user-visible changes)
 
 Before `/done` pushes anything, bring up the project's local stack from the
-worktree and give the user the link, how to sign in, and what to try. Wait for
-their look before Step 1, unless they said to go ahead. Keep their login and
+worktree and give the user the link, how to sign in (the standard demo login),
+and what to try. Wait for their look before Step 1, unless they said to go ahead. Keep their login and
 data: the data folder lives outside the worktree and is never reset unasked.
 The rule, its exceptions and how to seed demo data are in
 `../references/local-stack.md`; load it now. A change with nothing to see skips

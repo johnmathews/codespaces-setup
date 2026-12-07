@@ -44,7 +44,7 @@
 | `references/status-updates.md` | **keeping the user informed**: the pulse and the sitrep, when each is sent, the sitrep's fixed section order, a DoD tick or "also done" in a sitrep means verified, estimates carry their basis, and the continue-or-new-session test |
 | `references/shipping.md` | **how a change reaches each environment**: the `## Shipping` section a project keeps in `CLAUDE.md` (`Lands by:` pull request, direct push or local only; each environment with a read-only `Check:`), working it out when missing, who writes it, and how far "done" goes |
 | `~/.claude/skills/issues/references/issues.md` (the `issues` skill) | **filing and updating issues, on GitHub or Linear**: when a skill files one and what is not an issue; which tracker (the `## Issues` section of `CLAUDE.md`); the label scheme (one type, one severity mapped from the rubric, concerns, areas never invented) and the **canonical label list** `~/.claude/skills/issues/scripts/issue_labels.py` parses; [SUSPECTED] filed as `investigation`; the title convention; the TL;DR-first body, its evidence labels and its appendix; how an update keeps the body true; a Linear issue readable without the repo; the tracking issue every hand-over prompt names, and its milestone updates; the checks before and after filing |
-| `references/local-stack.md` | **see it running before CI**: a user-visible change runs locally in front of the user before `/done` pushes it; the login and the data survive restarts and worktrees (data outside the worktree, never reset unasked); demo data seeded wherever the project allows |
+| `references/local-stack.md` | **see it running before CI**: a user-visible change runs locally in front of the user before `/done` pushes it; every local stack signs in with the standard demo login (local only, created by a seed); the login and the data survive restarts and worktrees (data outside the worktree, never reset unasked); demo data seeded wherever the project allows |
 
 ## 3. Cross-cutting invariants → canonical home
 
@@ -165,7 +165,8 @@ should point here.
 | Invariant | Canonical home | Also stated in |
 |---|---|---|
 | A user-visible change runs locally for the user before `/done` pushes it | §"1. When it applies" | phase 3 (pointer); phase 4 Step 0 (pointer) |
-| The local login and data survive restarts, rebuilds and worktree removal | §"3. Keep the login and the data" | phase 4 Step 0 (pointer) |
+| Every local stack has the standard demo account (`demo@example.com`), created by a seed where possible and never on a deployed environment | §"3. Sign in with the standard demo login" | phase 4 Step 0 (pointer) |
+| The local login and data survive restarts, rebuilds and worktree removal | §"4. Keep the login and the data" | phase 4 Step 0 (pointer) |
 
 ### Homed in `shipping.md`
 
