@@ -61,6 +61,7 @@ ASSETS=(
   skills/design-system
   skills/sitrep
   skills/issues
+  skills/linear-chart
   commands/done.md
   commands/merge-push.md
   commands/prompt.md
