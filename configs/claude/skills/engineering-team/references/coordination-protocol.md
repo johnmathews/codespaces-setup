@@ -229,6 +229,10 @@ Repeated failure means the *spec* is wrong rather than the implementation — an
 spec is the coordinator's own artifact — so the escalation converts a stuck loop
 into a planning correction.
 
+The round after the first `CHANGES` verdict is not a plain retry. When the worker
+dispatches the unit again, the dispatch runs one step up in model and effort
+(`references/team-structure.md` §"A second dispatch runs one step up").
+
 ### 3.6 The gate file — coordinator-owned
 
 One file per unit per lane, `gate-<lane>-<unit>.md`, in the run directory. Written

@@ -195,6 +195,15 @@ it deliberately excludes as by what it includes.
   seams (e.g. a coherent migration that can't be half-shipped). If a unit is "too big to
   estimate confidently," that itself is a finding — say so and propose a spike instead
   of a plan.
+- **Model:** and **Effort:** What the implementing subagent runs on, as two fields.
+  Take both from the table in `../references/team-structure.md` §"A unit's model and
+  effort come from the plan", by the unit's Size, Risk and acceptance criteria, so fill
+  those in first. Write the model as the alias the Agent tool lists (`sonnet`, `fable`),
+  or `inherit` for the lead's model. Write the effort as a level (`xhigh`) or `default`.
+  Write `inherit` and `default` out when the table gives them: Phase 3 passes both
+  fields to the dispatch, and a missing field reads as a unit nobody decided.
+  `check_plan.py` warns about a unit missing either (W5) and fails a `Model:` that
+  names the smallest tier (E9).
 - **Findings:** The evaluation report's finding IDs this unit addresses
   (`F3`, `F7`). An implementing subagent reads those findings for the reason
   behind its unit, so a unit that cites none sends it in without one. A unit
@@ -257,7 +266,7 @@ All three are the same shape. Give it fields, so it can be planned:
 
 | Field | What it must contain |
 | --- | --- |
-| **ID / Title / Priority / Dependencies** | As any other unit |
+| **ID / Title / Priority / Dependencies / Model / Effort** | As any other unit |
 | **Claim under test** | The proposition, quoted from the finding, the spec, the plan, or a doc. Not "check auth works" — a verification unit tests **a sentence someone wrote** |
 | **Why it needs proving** | What would be believed-but-false if nobody looked. This is what separates a necessary check from ceremony |
 | **Method, and why it can answer** | The observation you will make, **and the argument that it bears on the claim**. A runtime claim needs a runtime observation; a claim about what a gate detects needs the gate's own source or a known-bad input, never the workflow that calls it. **The method must differ from whatever produced the belief** — re-running the original check reproduces its mistakes faithfully |
@@ -426,6 +435,12 @@ Plan saved at `$RUN_DIR/improvement-plan.md`. Three work units:
 W1 ..., W2 ..., W3 .... Reply "go" to start Phase 3, or paste edits / call
 out units to drop, reshape, or reorder.
 ```
+
+**State what the units run on.** In one or two lines, name every unit whose `Model:`
+or `Effort:` differs from `inherit` and `default`, with the reason: "W1 and W3 are
+small and well specified, so they run on sonnet. W4 touches the migration, so it runs
+on fable at xhigh. The rest run on this session's model." The user can change any of
+them. Write a change into the plan before Phase 3 starts.
 
 **If Step 3.5 found the plan is splittable, ask that here too** — it is a
 decision only the user can make, since they are the one who would open the

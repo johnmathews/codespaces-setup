@@ -344,10 +344,13 @@ must have `Edit`/`Write` — the default type does, but a read-only type will
 investigate the unit competently and then be unable to change a single file. See
 "Choosing an agent type" in `../references/team-structure.md`.
 
-**The model inherits, except for small units.** A unit sized S, with risk below
-High and with acceptance criteria, goes to the mid tier, never below it. Every other unit
-inherits the lead's model. See "Choosing a model" in
-`../references/team-structure.md`.
+**The unit's plan fields say what it runs on.** Pass the unit's `Model:` and
+`Effort:` to the dispatch: `inherit` means omit `model`, and `default` means omit
+`effort`. If the agent type sets its own model, pass this session's model by name
+for `inherit`. The fields come from the table in "Choosing a model" in
+`../references/team-structure.md`: a unit sized S, with risk below High and with
+acceptance criteria, goes to the mid tier, never below it; a unit at High risk goes
+to the top tier at `xhigh`; every other unit inherits the lead's model.
 
 **Do not create nested worktrees here.** This session is already in one; parallel
 units inside it use subagent parallelism. That is the right rule for a solo run —
@@ -411,7 +414,7 @@ using its absolute path. Don't assume the subagent has loaded this phase doc.
 "$RUN_DIR"` and `scripts/check_plan.py`. A plan whose unit list disagrees with
 `run.yaml` sends every subagent in with a wrong picture of who owns what.
 
-**Before each dispatch, check the unit's own two fields.**
+**Before each dispatch, check these fields of the unit.**
 
 - **Dependencies:** every unit it names as a hard dependency is `done` in
   `run.yaml`. If one isn't, the unit waits, and the sitrep says why.
@@ -422,6 +425,12 @@ using its absolute path. Don't assume the subagent has loaded this phase doc.
   either field missing (W3, W4). Criteria the lead makes up only in the
   brief are lost at a hand-over, and the review has nothing written to
   check against.
+- **Model and Effort:** both fields are in the plan. If either is missing,
+  take it from the table in `../references/team-structure.md` §"A unit's
+  model and effort come from the plan", write it into the plan, then
+  dispatch. A worker does not write the plan: it takes the value from the
+  table, dispatches, and reports the gap to the coordinator.
+  `check_plan.py` warns about a unit missing either (W5).
 
 Each implementing subagent should:
 - Read the files listed above, then its own unit in full
@@ -464,6 +473,35 @@ As Lead Engineer, review each completed unit before marking it done. Check:
   an accounting line, the bullet it changes rewritten, and any ADR it replaces moved
   to its new line (`../references/documentation-model.md` §1.3). The gate catches a
   missing number. Only the review catches a bullet that still states the old rule.
+
+**When the review sends a unit back.** The cause is an unmet acceptance criterion
+or a bug with a concrete failure. Style and taste are notes, and they never send a
+unit back.
+
+1. **A small miss:** fix it in place. That is not a dispatch.
+2. **Anything larger:** dispatch the unit again, **one step up** from the first
+   dispatch, with the review's findings in the brief. The steps are in
+   `../references/team-structure.md` §"A second dispatch runs one step up": the mid
+   tier goes to the lead's model, and the lead's model goes to the top tier at `xhigh`.
+3. **A second failed review:** stop the unit and ask the user
+   ("Pausing for user input" above), saying what failed twice. Two failures mean the
+   unit's spec is wrong. The answer is either a corrected spec and a third attempt, or
+   the unit is abandoned with that reason.
+
+**Record what the unit ran on.** When a unit is done or abandoned, its `run.yaml`
+entry gains the model and effort of its first attempt and the number of attempts:
+`{ id: W2, status: done, model: sonnet, effort: default, attempts: 2 }`.
+
+- **An attempt** is one dispatch of the unit, or the lead implementing it itself. A
+  fix the lead makes after a review is not an attempt.
+- **The model** is the alias that ran, in lower case, so an inherited model is
+  recorded by name (`opus`). Write `lead` when the lead did the first attempt itself.
+- **A unit abandoned before any attempt** gets none of the three fields.
+- **On a lane run** the worker does not write `run.yaml`. It writes the three values
+  in the unit's tick in `status-<lane>.md` ("W2 done: sonnet, default, 2 attempts"),
+  and the coordinator copies them into `run.yaml` when it reconciles.
+
+`../SKILL.md` §"`run.yaml`" owns the fields.
 
 **Progress cadence (recap).** For every work unit you touch in this phase:
 announce "Starting W<n>: <title>" before dispatching the first subagent (or first

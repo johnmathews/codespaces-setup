@@ -4,6 +4,6 @@ scope: full
 goal: "Make the billing pages fast and correct again."
 done_when: "Every plan unit merged to main with CI green, docs updated, worktree removed"
 units:
-  - { id: W1, status: done }
+  - { id: W1, status: done, model: sonnet, effort: default, attempts: 2 }
   - { id: W2, status: in-progress }
   - { id: W3, status: pending }

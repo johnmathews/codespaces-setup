@@ -26,11 +26,17 @@ Same two gate-design rules as the sibling gates:
 2. Softer signals are WARNINGS: a plan with no "Non-goals" section (the spec
    calls that "suspicious", not invalid), a `run.yaml` that is merely behind
    the plan rather than contradicting it, and a unit section with no
-   **Acceptance criteria** (W3) or **Dependencies** (W4) field. Those two are
-   the exception to "prose fields are not checked" because Phase 3 acts on
-   them mechanically: it checks a unit's dependencies before dispatching it,
-   and quotes its acceptance criteria to the subagent and reviews against
-   them. Only the field's presence is checked, never its quality.
+   **Acceptance criteria** (W3) or **Dependencies** (W4) field, and one with
+   no **Model** or **Effort** field (W5). Those are the exception to "prose
+   fields are not checked" because Phase 3 acts on them mechanically: it
+   checks a unit's dependencies before dispatching it, quotes its acceptance
+   criteria to the subagent and reviews against them, and passes its model
+   and effort to the dispatch. Only the field's presence is checked, never
+   its quality.
+
+One field's VALUE is a hard failure: a `Model:` that names the smallest tier
+(E9). "No dispatch goes below the mid tier" is a floor, the name of the tier
+below it is unambiguous, and the fix is mechanical.
 
 Cross-file: when a `run.yaml` sits beside the plan, its unit IDs must be a subset
 of the plan's — a `run.yaml` unit the plan doesn't declare is a phantom (hard
@@ -59,11 +65,54 @@ PLACEHOLDER_RE = re.compile(r"^<[^>\n]+>$")  # a WHOLE value like <short kebab-c
 RUN_ID_RE = re.compile(r"\bid:\s*(W\d+)")  # from run.yaml's flow-style unit dicts
 SCALAR_RE = re.compile(r"^([A-Za-z_][\w-]*):\s*(.*)$")
 # A field label at the start of a line: "- **Dependencies:** none",
-# "Dependencies: W1", a sub-heading "### Acceptance criteria", or a table row
-# "| **How it goes red** | ...".
-_FIELD = r"^\s*(?:[-*+]\s+|\|\s*|#{{1,6}}\s+)?[*_]*\s*(?:{})\b"
+# "1. **Dependencies:** none", "Dependencies: W1", a sub-heading
+# "### Acceptance criteria", or a table row "| **How it goes red** | ...".
+_FIELD = r"^\s*(?:[-*+]\s+|\d+[.)]\s+|\|\s*|#{{1,6}}\s+)?[*_]*\s*(?:{})\b"
 ACCEPTANCE_RE = re.compile(_FIELD.format(r"acceptance criteria|how it goes red"), re.I | re.M)
 DEPENDENCIES_RE = re.compile(_FIELD.format(r"dependencies|depends on"), re.I | re.M)
+# "Model" and "Effort" are ordinary words, so the label must be followed by a
+# colon or a table pipe: "- **Model:** sonnet", "Model: inherit", "| **Model** | fable |".
+_VALUE = r"\s*[*_]*\s*[:|]\s*[*_]*[ \t]*([^\n|]*)"
+_HEADING = r"^#{{1,6}}\s+[*_]*(?:{})[*_]*\s*:?\s*$"
+FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.M | re.S)
+# The smallest tier, which no unit may run on (team-structure.md §"Choosing a
+# model"). The same name model_usage.py flags in a transcript.
+FLOOR_RE = re.compile(r"haiku", re.I)
+
+
+def field_values(section: str, label: str) -> list[str]:
+    """Every value a unit section gives for the `label` field.
+
+    All of them, not the first: a prose line that happens to begin "Model:"
+    must not hide the real field below it. Fenced code is skipped, so a config
+    sample with a `model:` key is not read as the unit's field. A label with
+    nothing after it ("### Model", or "**Model:**" at a line's end) takes its
+    value from the next line that has text. A table that lists units as rows
+    under a `| ID | Model |` header is not read: W5 says so.
+    """
+    lines = FENCE_RE.sub("", section).splitlines()
+    inline = re.compile(_FIELD.format(label) + _VALUE, re.I)
+    heading = re.compile(_HEADING.format(label), re.I)
+    values: list[str] = []
+    for i, line in enumerate(lines):
+        m = inline.match(line)
+        if m:
+            value = m.group(1)
+        elif heading.match(line):
+            value = ""
+        else:
+            continue
+        if not value.strip(" \t*_`"):
+            value = next((later for later in lines[i + 1:] if later.strip()), "")
+        values.append(value.strip())
+    return values
+
+
+def first_word(value: str) -> str:
+    """The value's first word, without markdown marks: the model itself, as
+    opposed to a note after it ("sonnet (not haiku: it edits auth)")."""
+    words = re.split(r"[\s,;(]+", value.strip(" \t*_`-"), maxsplit=1)
+    return words[0].strip("*_`") if words else ""
 
 
 class Plan:
@@ -231,6 +280,18 @@ def check(plan_dir: pathlib.Path) -> tuple[list[str], list[str]]:
             warn("W3", None, f"{uid} has no `Acceptance criteria:` field — Phase 3 quotes it in the brief and reviews against it")
         if not DEPENDENCIES_RE.search(section):
             warn("W4", None, f"{uid} has no `Dependencies:` field — write \"none\" if it has none; Phase 3 checks it before dispatch")
+        # W5 — the model and effort Phase 3 passes to the dispatch. Presence only.
+        models = field_values(section, "model")
+        if not models or not field_values(section, "effort"):
+            warn("W5", None, f"{uid} has no `Model:` or no `Effort:` field — write \"inherit\" and \"default\" "
+                 "when the table gives them; Phase 3 passes both to the dispatch")
+        # E9 — the one value that is always wrong: the tier below the floor.
+        # Only the value's first word counts, so a note that mentions the
+        # floor ("sonnet, not haiku") does not fail an honest plan.
+        for value in models:
+            if FLOOR_RE.search(first_word(value)):
+                err("E9", None, f"{uid} `Model:` names the smallest tier ({first_word(value)}) — "
+                    "no unit runs below the mid tier")
 
     # Cross-file: run.yaml (if present) must not name a unit the plan doesn't
     # declare (E8, phantom), and ideally mirrors every plan unit (W2, lagging).
@@ -286,10 +347,10 @@ def selftest() -> int:
             if errors:
                 print(f"FAIL {name}: expected green, got {sorted(codes)}")
                 failed += 1
-            elif warn_codes & {"W3", "W4"}:
-                # Every good plan writes both fields, in one form or another,
-                # so a W3/W4 here is the field check missing a real field.
-                print(f"FAIL {name}: false field warning {sorted(warn_codes & {'W3', 'W4'})}")
+            elif warn_codes & {"W3", "W4", "W5"}:
+                # Every good plan writes these fields, in one form or another,
+                # so a W3/W4/W5 here is the field check missing a real field.
+                print(f"FAIL {name}: false field warning {sorted(warn_codes & {'W3', 'W4', 'W5'})}")
                 failed += 1
             else:
                 print(f"ok   {name}: green ({sorted(warn_codes) or 'no warnings'})")

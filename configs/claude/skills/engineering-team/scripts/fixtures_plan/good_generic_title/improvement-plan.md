@@ -16,11 +16,15 @@ units:
 ## W1: Fix Optional<Config> handling
 
 - **ID:** W1
+- **Model:** inherit
+- **Effort:** default
 - **Dependencies:** none
 - **Acceptance criteria:** `test_optional_config` passes.
 
 ## W2: Make Repository<Foo> null-safe
 
 - **ID:** W2
+- **Model:** inherit
+- **Effort:** default
 - **Dependencies:** none
 - **Acceptance criteria:** `test_repo_null` passes.

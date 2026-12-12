@@ -171,6 +171,17 @@ def check(run_dir: pathlib.Path) -> tuple[list[str], list[str]]:
     for line in rf.malformed_units:
         err("E4", line, "unit is not the documented `- { id: W1, status: done }` form")
 
+    # E8 — `attempts:` is the number of attempts a unit took (a dispatch, or the
+    # lead doing it itself), so it is a whole number of 1 or more. A unit
+    # abandoned before any attempt carries no `attempts:` at all. unit_outcomes.py divides by these counts; a value it
+    # cannot read would drop the unit from the record without a word. The other
+    # two record fields (`model:`, `effort:`) are free text and are not checked.
+    for unit in rf.units:
+        attempts = unit.get("attempts")
+        if attempts is not None and not (attempts.isdigit() and int(attempts) >= 1):
+            err("E8", int(unit.get("_line", 0)) or None,
+                f"unit {unit.get('id', '?')}: attempts '{attempts}' is not a whole number of 1 or more")
+
     # E5 — an abandoned unit must say why, or 'blocked' masquerades as 'not done'.
     for unit in rf.units:
         if unit.get("status") == "abandoned" and not unit.get("why"):
