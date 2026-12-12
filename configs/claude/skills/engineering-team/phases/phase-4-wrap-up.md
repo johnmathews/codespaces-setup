@@ -311,7 +311,8 @@ cleanly.
 Before the prompt block, show the named session's terminal start command
 from `/prompt` Step 5, or the fallback in `references/status-updates.md` §4.4
 if `/prompt` is unavailable. Keep the command separate from the prompt and
-don't run it.
+don't run it. Starting the session from here is `/prompt` Step 4c's job,
+and only when the user asked for it.
 
 The prompt must be self-contained — fresh-session-Claude has no memory of
 this conversation, only what the prompt says plus what it can read from

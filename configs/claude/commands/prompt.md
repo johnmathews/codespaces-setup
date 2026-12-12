@@ -152,6 +152,12 @@ the work the new session will do rather than the work already done: `billing-exp
 `session-2`. In a run, build it from the plan name and the next unit. The user often runs several
 sessions at once and tells them apart by this name, so don't reuse the current session's name.
 
+**Choose the new session's model and effort.** The start command names both. In an engineering-team
+run, take them from the table in
+`~/.claude/skills/engineering-team/references/team-structure.md` §"Choosing a model and effort for
+a session", by the work the new session starts with. Otherwise use `--model default` and no
+`--effort`. A model or effort the user named for this hand-over beats both.
+
 **Then produce the two forms:**
 
 1. **The paste line:** a one-line prompt that tells the new session to read the file. It is the
@@ -168,7 +174,51 @@ user needs, in a new terminal; the paste line is then one `/copy` away (Step 5).
 clipboard command that exists: `pbcopy` (macOS), `wl-copy` (Wayland), `xclip -selection clipboard`,
 `xsel --clipboard --input`, or `clip.exe` (WSL). Pipe it with `printf '%s'` so no trailing newline
 is copied (a newline would run the command the moment it lands). If none exists, as in most
-Codespaces, don't copy; Step 5 says so.
+Codespaces, don't copy; Step 5 says so. When Step 4c started the session, copy the attach command
+(Step 5, "When Step 4c started the session") in its place.
+
+## Step 4c — Start the new session yourself, when the user asked
+
+By default the user starts the new session, and Step 5 shows the command. Start it from this
+session only when the user asked for that: in this request ("hand over and start it", "launch the
+new session yourself") or in a standing line in the project's or the user's `CLAUDE.md`. A sitrep
+that recommends a move is no such request. The new session runs with permission prompts off, so
+starting one is the user's decision. Lane hand-offs (Step 4b) never use this step.
+
+1. **Check that this session can stop now.** Apply the conditions of Step 5 item 8. If the verdict
+   would be "Not yet", don't start anything: two sessions in one worktree undo each other's edits.
+   Show the command in Step 5 as usual and say what blocks the start.
+2. **Check the name is free.** `claude agents --json` lists the sessions that are running. Pick
+   another name if one of them already has it.
+3. **Start it in the background**, from the worktree or checkout where the new session will work:
+
+   ```bash
+   cd "<absolute worktree or checkout path>" && claude --dangerously-skip-permissions --model <model> --effort <level> --remote-control --name "<session name>" --bg '<the paste line>'
+   ```
+
+   - **The prompt is the paste line from Step 4.** A launch prompt counts as typed input, so
+     `/engineering-team` loads the skill. A message sent to a session that is already running
+     arrives as plain text and loads nothing, so don't hand over that way.
+   - **Keep `--bg` and the prompt last.** `--remote-control` takes an optional name of its own. A
+     prompt placed straight after it is taken as that name, and the session starts with no prompt.
+   - **Leave `--effort` out** when Step 4 chose the default effort.
+   - **Shell-quote** the path, the name and the prompt.
+4. **Check that it started.** The command prints `backgrounded · <id> · <session name>`.
+   - If that line ends `(idle — send a prompt to start)`, the prompt did not arrive. Stop the
+     session with `claude stop <id>`, remove it from the list with `claude rm <id>`, correct the
+     command and start it once more.
+   - If it prints `Workspace not trusted`, the folder has never been opened in Claude Code. That
+     needs the user, so don't retry.
+   - Then run `claude logs <id>`. Its header names the model and effort, such as "Fable 5.2 with
+     xhigh effort". Check that they are the ones chosen and that the session is working on the
+     prompt.
+   - After a second failed start, or a refusal, stop trying. Show the command in Step 5 as usual and
+     say what failed.
+5. **Stop working in that worktree.** Once the new session has started, it owns the worktree. This
+   session's remaining work is the clipboard copy and the report.
+
+These flags and messages were checked on Claude Code 2.1.346 (2026-12-12). `claude --help` is the
+authority if a later version differs.
 
 ## Step 5 — Report
 
@@ -193,12 +243,15 @@ Show the result in this order, so the last thing on screen is the answer to "can
    will work, and shell-quote the path and name:
 
    ```bash
-   cd "<absolute worktree or checkout path>" && claude --dangerously-skip-permissions --model default --remote-control --name "<session name>"
+   cd "<absolute worktree or checkout path>" && claude --dangerously-skip-permissions --model <model> --effort <level> --remote-control --name "<session name>"
    ```
 
-   Show this command; don't run it. Start a fresh session with it rather than offering an
-   already-open IDE or desktop session as an equivalent: `/rename` changes the name,
-   not the remote-control or permission settings.
+   Use the model and effort from Step 4, and leave `--effort` out when it chose the default
+   effort. When either differs from `--model default` with no effort, say why in one line under
+   the block. Show this command; don't run it (Step 4c is the one case where this session starts
+   the new one). Start a fresh session with it rather than offering an already-open IDE or desktop
+   session as an equivalent: `/rename` changes the name, not the remote-control or permission
+   settings.
 4. **The paste line** alone in a `text` code block, and then one line saying how to copy each:
    - copied: "The start command is on the clipboard. For the paste line, run `/copy` and pick the
      second block."
@@ -222,6 +275,30 @@ Show the result in this order, so the last thing on screen is the answer to "can
    Uncommitted changes, an open PR and a running CI job do **not** block closing: they live on disk
    or on GitHub, and the prompt lists them. If closing would stop something minor, such as a dev
    server this session started, say so in the verdict and that the new session can restart it.
+
+**When Step 4c started the session**, the user has nothing to start or paste, and needs to know
+how to see the session. Items 3, 4 and 8 change:
+
+- **Item 3 becomes "Open it":** the attach command, alone in a `bash` code block, as the reply's
+  first code block. It brings the session to the foreground in the terminal where it is typed:
+
+  ```bash
+  claude attach <id>
+  ```
+
+  Use the id from the start command's output. Under the block, in a short numbered list, give
+  the other ways to see the session: `claude agents` lists the background sessions,
+  `claude logs <id>` prints its recent output without opening it, the session is on Remote Control
+  under its name, and `claude stop <id>` stops it.
+- **Then one line on the model and effort:** which the session started on, why, and that
+  `/model <name>` and `/effort <level>` in the new session change them from the next message.
+- **Item 4 becomes one line:** the session started with the paste line as its prompt, so there is
+  nothing to paste. Say the attach command is on the clipboard, or that `/copy` offers it as the
+  first block.
+- **Item 8, when the session can be closed:** "This session can be closed: `<session name>` is
+  running in the background on the hand-over file. Closing this session doesn't stop it. Don't
+  keep working here." A background session runs under Claude Code's background service, which is
+  why it outlives the session that started it.
 
 ## Step 4b — Lane hand-off prompts (multi-session runs)
 
