@@ -163,6 +163,49 @@ Raising the tier, and overriding reasoning effort, follow the same rule:
 only when a brief warrants it, with values taken from the tool's own
 description at the time you dispatch.
 
+### Choosing a model and effort for a session
+
+A hand-over names a model and an effort level in the new session's start
+command (`~/.claude/commands/prompt.md` Step 4). "Choosing a model" above
+covers one dispatch. This section covers a whole session.
+
+**Choose by the work the new session starts with:**
+
+| The new session starts with | Model | Effort |
+| --- | --- | --- |
+| Phase 1 synthesis or Phase 2 planning | the top tier | `xhigh` |
+| The coordinator role | the top tier | the default |
+| Only units sized S, each with risk below High and with acceptance criteria | the mid tier | the default |
+| Anything else | `default` | the default |
+
+- **The top tier** goes to the sessions every unit and lane rests on. The
+  plan and the gate verdicts are judgements, and those sessions decide far
+  more than they read, so the stronger model costs little there.
+- **The mid tier** uses the same test as "Implementing an S unit" above. One
+  unit sized M or L, at High risk, or without acceptance criteria moves the
+  session to `default`.
+- **`default`** is the user's own default model, which every start command
+  used before this rule existed.
+- **"The default" effort** means the start command carries no `--effort`.
+
+**Read the values off the CLI.** `claude --help` lists the model aliases and
+the effort levels. At the time of writing the top tier is `fable`, the mid
+tier is `sonnet`, and the levels are `low`, `medium`, `high`, `xhigh` and
+`max`. If a start fails on the model name, use `default`.
+
+**A session never runs below the mid tier, and never on an effort below the
+default.** A session follows the whole skill, and a smaller model or a lower
+effort saves little against the cost of a missed rule.
+
+**The user's word beats the table.** A model or an effort the user names for
+the hand-over is the one used. The hand-over report says which model and
+effort the session got and why, in one line. The user can change both in the
+new session with `/model <name>` and `/effort <level>`, and the change
+applies from the next message.
+
+**The table is a judgement.** No run has measured it yet.
+`scripts/model_usage.py` shows the model each session and subagent ran on.
+
 ## Output Formatting Rule
 
 When presenting recommendations, questions, conclusions, or advice to the user, always use **numbered lists**

@@ -67,6 +67,8 @@ ISSUES_HOME = DEPLOYED + "issues/references/issues.md"
 # rule-ownership.md gains a cross-cutting invariant worth guarding.
 MODEL_FLOOR_SIG = r"Never go below the mid tier\.\*\*\s+No dispatch in this skill uses the\s+smallest tier"
 
+SESSION_FLOOR_SIG = r"A session never runs below the mid tier, and never on an effort below the\s+default"
+
 SIGNATURES: dict[str, tuple[str, str]] = {
     "claim-not-stronger-than-check": ("references/general-guidelines.md",
                                       r"claim may not be stronger than the check"),
@@ -84,6 +86,9 @@ SIGNATURES: dict[str, tuple[str, str]] = {
     # The model floor: no dispatch goes below the mid tier. Both halves, so a
     # rewrite that keeps the heading but drops the rule still reds.
     "model-floor": ("references/team-structure.md", MODEL_FLOOR_SIG),
+    # The same floor for a whole session started by a hand-over, plus the
+    # effort floor. /prompt Step 4 reads its model and effort from this rule.
+    "session-model-floor": ("references/team-structure.md", SESSION_FLOOR_SIG),
     "closing-a-run": ("SKILL.md", r"Closing a run"),
     "heading-numbering": ("references/documentation-model.md", r"Heading numbering"),
     "announce-the-phase": ("SKILL.md", r"Announce phase transitions"),
@@ -491,6 +496,7 @@ def _sig_literal(sig: str) -> str:
         r"\$RUN_DIR.{0,40}main checkout.{0,40}never|"
         r"\$RUN_DIR.{0,40}never.{0,40}main checkout": "$RUN_DIR lives in the main checkout, never in a worktree",
         MODEL_FLOOR_SIG: "Never go below the mid tier.** No dispatch in this skill uses the smallest tier",
+        SESSION_FLOOR_SIG: "A session never runs below the mid tier, and never on an effort below the default",
     }
     return samples.get(sig, sig.replace("\\", ""))
 

@@ -72,7 +72,9 @@ to copy each, and last, whether this session can be closed. The start command an
 the reply's only code blocks, in that order, so `/copy` offers them as the first and second block;
 the sitrep above them has none. Use the Step 5 start command with all
 options as written; if `/prompt` is unavailable, use the §4.4 fallback. Show the command, don't run
-it. The full text stays in the file. If this session uses the engineering-team skill, the hand-over
+it. The one exception is a user who asked this session to start the new one: `/prompt` Step 4c then
+starts it in the background, and the reply's first code block is the command that opens it
+(`claude attach <id>`). The full text stays in the file. If this session uses the engineering-team skill, the hand-over
 prompt must start with `/engineering-team`.
 
 After it is sent, carry on with any work that was in progress, unless the report raised something the

@@ -37,7 +37,7 @@
 | `references/worktree.md` | worktree isolation + the **detection idiom**; "already in one → don't nest"; project-conventions-outrank-defaults; linter setup; the **documentation gates**, the **make-a-check-required laws**, "gate the code no other gate reads", and the **stale-base push guard** |
 | `references/multi-session.md` | single-writer / one-artifact-one-owner; disjoint file footprints; append-only coordinator-owned plan; never-touch-another-lane's-worktree; the multi-session invariant list |
 | `references/coordination-protocol.md` | the three planes (control / state / sensing); the six-type message vocabulary + the mandatory `ref`; the blocking pre-PR gate + its four CHANGES criteria + the round limit; the contract register + unit zero + the integration gate; the sense-don't-act autonomy boundary |
-| `references/team-structure.md` | the **findings contract**; dispatch mechanics + the read-the-roster rule; which dispatches take the mid model tier, and the floor below it; numbered-lists-to-the-user; clarifying-questions-first |
+| `references/team-structure.md` | the **findings contract**; dispatch mechanics + the read-the-roster rule; which dispatches take the mid model tier, and the floor below it; the model and effort of a session started by a hand-over; numbered-lists-to-the-user; clarifying-questions-first |
 | `SKILL.md` (router) | the **concurrent-sessions premise** (assume other sessions; main checkout read-only; touch only what you created); `$RUN_DIR`-in-the-main-checkout + the **`run.yaml`** state rules; owner detection (no default owner); scope-by-verb + phase reconciliation; closing-a-run; announce-the-phase |
 | `references/workflows.md` + `references/discussion.md` | Build-vs-Discussion boundary (needs a codebase, else deep-research); discussion-changes-no-code; phase-invocation mapping |
 | `references/wide-survey.md` | the Phase-1 fan-out: coverage-not-independence, say-so-if-capped, merge-keeps-strongest-never-raises-a-grade |
@@ -200,6 +200,7 @@ should point here.
 | A long or multi-agent stretch is never silent: a pulse when agents start, when they return, before an unseen wait, and at least every ten minutes | §"When to send a pulse" | `SKILL.md` §"Progress, pausing, and completion"; phase 3 (pointer); `wide-survey.md` §"Before you run it" step 5 |
 | Continue-or-move is decided by overlap: does the work ahead need what this session holds, and is that knowledge on disk? Size and compaction only change the urgency. Checked at every unit and phase boundary; hand over at a clean break point, after decisions and open questions are on disk | §"Continue here, or start a new session?" | — |
 | When the decision is to move, the lead prepares the hand-over prompt itself (the `/prompt` procedure: a markdown file plus a copyable block), and a session that uses the engineering-team skill hands over to the engineering-team: the prompt starts with `/engineering-team` | §"Handing over" | `commands/prompt.md` Step 3 (owns the engineering-team rule) and Step 4 (owns the file and the two forms); the `sitrep` skill, Step 4 |
+| The user starts the new session from the command shown, unless the user asked the old session to start it. Then the old session starts it in the background with the hand-over as its launch prompt, checks that it started, and opens its report with `claude attach <id>` | `commands/prompt.md` Step 4c and Step 5 (the owner; outside this skill) | §"Handing over" item 4; `phase-4-wrap-up.md` Step 5b; the `sitrep` skill, Step 4 |
 
 ### Homed in `team-structure.md`
 
@@ -208,6 +209,7 @@ should point here.
 | The findings contract (one shape: severity, grade, title, location, evidence, detail, `covered`) | §"The findings contract — every brief carries it" | `wide-survey.md` (the machine form — the file says "change one, change the other in the same edit"); phases 1–3 |
 | Read the agent-type roster the session provides; never name a type from memory | §"Choosing an agent type" | phases 1, 3 |
 | Subagents inherit the lead's model, except four named dispatches that take the mid tier, never a tier below it; the footprint check is a script | §"Choosing a model" | `wide-survey.md` (the script's `surveyModel`); `coordination-protocol.md` §3.3; `phase-3-development.md` §"Implementation"; `commands/done.md` Phase 2 |
+| A session started by a hand-over gets its model and effort by the work it starts with: the top tier for synthesis, planning and the coordinator, the mid tier for S-only work, `default` otherwise; never below the mid tier or the default effort; the user's word beats the table | §"Choosing a model and effort for a session" | `commands/prompt.md` Step 4 (pointer); `status-updates.md` §"Handing over" item 4 (pointer) |
 
 ## 4. Edit-together pairs, and the two rules with no single home
 
