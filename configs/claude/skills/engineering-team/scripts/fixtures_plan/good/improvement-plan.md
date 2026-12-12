@@ -19,6 +19,8 @@ units:
 - **Priority:** High
 - **Risk:** Low
 - **Size:** S
+- **Model:** sonnet
+- **Effort:** default
 - **Files (footprint):** `src/widget.py`, `tests/test_widget.py`
 - **Dependencies:** none
 - **Acceptance criteria:** `test_widget_rejects_empty` passes.
@@ -29,6 +31,8 @@ units:
 - **Priority:** Medium
 - **Risk:** Low
 - **Size:** S
+- **Model:** inherit
+- **Effort:** default
 - **Files (footprint):** `src/widget.py`
 - **Dependencies:** none
 - **Acceptance criteria:** no crash on null input; `test_null` passes.

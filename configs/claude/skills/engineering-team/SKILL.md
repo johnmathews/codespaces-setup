@@ -159,12 +159,12 @@ goal: "Make the billing pages fast and correct again."   # one sentence; every s
 done_when: "All plan units merged to main with CI green; docs updated"   # the definition of done: plain-words items, split by ;
 tracking_issue: "ENG-212"  # optional: the issue that tracks this run's work (the issues skill, references/issues.md §10)
 units:                    # mirrors the improvement plan's frontmatter; absent until Phase 2
-  - { id: W1, status: done }
+  - { id: W1, status: done, model: sonnet, effort: default, attempts: 1 }
   - { id: W2, status: in-progress }
   - { id: W3, status: pending }        # pending | in-progress | done | abandoned
 ```
 
-Four rules, and they are what make it worth having:
+Five rules, and they are what make it worth having:
 
 1. **Write it at the same moment you announce.** The prose announcement and
    the status change are one action, not two — "W2 done" in chat and
@@ -190,7 +190,14 @@ Four rules, and they are what make it worth having:
    user agrees, and the next sitrep says what changed
    (`references/status-updates.md`). Keep each on one line, and leave out
    ` #`, which the file's checker reads as a comment.
-4. **A missing `run.yaml` is not an error.** Runs created before this file
+4. **A finished unit records what it ran on.** `model:` and `effort:` are
+   those of the unit's first attempt, and `attempts:` is the number of
+   attempts it took (`phases/phase-3-development.md` §"Implementation").
+   All three are optional, so an older run without them stays valid.
+   `scripts/unit_outcomes.py` reads them across a project's runs and counts
+   which choices passed first time. That count is the evidence for changing
+   the table in `references/team-structure.md` §"Choosing a model".
+5. **A missing `run.yaml` is not an error.** Runs created before this file
    existed don't have one, and a run dir written by hand won't either. Fall
    back to inferring from which artifacts exist (below), and write a
    `run.yaml` reflecting what you inferred, so the next session doesn't have

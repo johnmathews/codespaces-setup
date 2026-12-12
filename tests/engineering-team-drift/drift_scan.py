@@ -69,6 +69,8 @@ MODEL_FLOOR_SIG = r"Never go below the mid tier\.\*\*\s+No dispatch in this skil
 
 SESSION_FLOOR_SIG = r"A session never runs below the mid tier, and never on an effort below the\s+default"
 
+UNIT_STEP_UP_SIG = r"a second\s+dispatch of the same unit runs one step up"
+
 SIGNATURES: dict[str, tuple[str, str]] = {
     "claim-not-stronger-than-check": ("references/general-guidelines.md",
                                       r"claim may not be stronger than the check"),
@@ -89,6 +91,9 @@ SIGNATURES: dict[str, tuple[str, str]] = {
     # The same floor for a whole session started by a hand-over, plus the
     # effort floor. /prompt Step 4 reads its model and effort from this rule.
     "session-model-floor": ("references/team-structure.md", SESSION_FLOOR_SIG),
+    # A unit that failed its review is not retried on the same settings: the
+    # second dispatch goes one step up, and Phase 3 and the lane gate point here.
+    "unit-step-up": ("references/team-structure.md", UNIT_STEP_UP_SIG),
     "closing-a-run": ("SKILL.md", r"Closing a run"),
     "heading-numbering": ("references/documentation-model.md", r"Heading numbering"),
     "announce-the-phase": ("SKILL.md", r"Announce phase transitions"),
@@ -497,6 +502,7 @@ def _sig_literal(sig: str) -> str:
         r"\$RUN_DIR.{0,40}never.{0,40}main checkout": "$RUN_DIR lives in the main checkout, never in a worktree",
         MODEL_FLOOR_SIG: "Never go below the mid tier.** No dispatch in this skill uses the smallest tier",
         SESSION_FLOOR_SIG: "A session never runs below the mid tier, and never on an effort below the default",
+        UNIT_STEP_UP_SIG: "a second dispatch of the same unit runs one step up",
     }
     return samples.get(sig, sig.replace("\\", ""))
 

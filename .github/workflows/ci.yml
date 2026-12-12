@@ -144,6 +144,7 @@ jobs:
           python3 configs/claude/skills/engineering-team/scripts/check_adr_digest.py --selftest
           python3 configs/claude/skills/engineering-team/scripts/context_usage.py --selftest
           python3 configs/claude/skills/engineering-team/scripts/model_usage.py --selftest
+          python3 configs/claude/skills/engineering-team/scripts/unit_outcomes.py --selftest
           python3 configs/claude/skills/issues/scripts/issue_labels.py --selftest
 
       - name: issue label script (end-to-end, fake gh)

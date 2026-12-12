@@ -116,10 +116,12 @@ They are independent choices.
 
 ### Choosing a model
 
-**Omit `model` by default.** The agent then inherits the lead's model, and
-every brief in this skill assumes that model. Override it in only the four
-dispatches below. Each is bounded or mechanical, or its output is checked
-again before anything rests on it.
+**Omit `model` and `effort` by default.** The agent then inherits the lead's
+model and runs at its usual effort, and every brief in this skill assumes
+that. Only the dispatches named in this section pass either one. Four go
+down to the mid tier: each is bounded or mechanical, or its output is checked
+again before anything rests on it. A unit at High risk goes up. A second
+dispatch of a unit that failed its review goes one step up.
 
 **Read the value off the tool, as with agent types.** The target is the
 mid tier, which sits below the lead's top model and above the smallest one.
@@ -145,9 +147,10 @@ in `coordination-protocol.md` §3.3 is `scripts/check_footprint.py`.
 **Everything else inherits.** That covers Phase 1's standard engineers and
 specialists, all Phase 2 planning, the wide-survey consolidators, Phase 1's
 disconfirmation, the conditional reviewers in `coordination-protocol.md`
-§3.3, and any unit sized M or L, at High risk, or without acceptance
-criteria. Each of these makes a judgement the run rests on, so the saving
-is not worth the risk.
+§3.3, and any unit sized M or L or without acceptance criteria. Each of
+these makes a judgement the run rests on, so the saving is not worth the
+risk. A unit at High risk does not inherit: it goes up, as the next table
+says.
 
 **An agent type can set its own model, and that beats inheriting.** A type
 from a plugin, or a built-in one, may set a model in its definition. Its
@@ -159,9 +162,63 @@ That means the lead's own model for a job that must inherit, and the mid
 tier for the four dispatches above. `scripts/model_usage.py` shows what each
 agent actually ran on, when run by hand.
 
-Raising the tier, and overriding reasoning effort, follow the same rule:
-only when a brief warrants it, with values taken from the tool's own
-description at the time you dispatch.
+#### A unit's model and effort come from the plan
+
+Phase 2 writes a `Model:` and an `Effort:` field into every unit
+(`phases/phase-2-planning.md` Step 3), from this table. The user sees them
+at the plan gate and can change any of them. Phase 3 passes them to the
+dispatch.
+
+| The unit | `Model:` | `Effort:` |
+| --- | --- | --- |
+| Size S, Risk below High, and it has acceptance criteria | the mid tier | `default` |
+| Risk High, whatever its size | the top tier | `xhigh` |
+| Anything else | `inherit` | `default` |
+
+- **The top tier** is the strongest model the Agent tool lists (`fable` at
+  the time of writing). High risk means auth, migrations, persistent state,
+  hot paths or a public API, where a wrong change costs the most and is the
+  hardest to undo. Those units are few, so the stronger model costs little.
+- **A High-risk unit always names the top tier**, even when the session that
+  writes the plan runs on it. A later session on another model may be the one
+  that dispatches the unit.
+- **`inherit`** means the dispatch omits `model`, so the unit runs on the
+  model of the session that dispatches it. When the agent type sets its own
+  model (above), pass that session's model by name instead. **`default`**
+  means the dispatch omits `effort`.
+- **No unit gets an effort below `default`.** The plan writes the model as
+  the alias the tool lists (`sonnet`, `fable`), so a later session reads the
+  same value.
+
+Pass the effort as the Agent tool's `effort` value. The tool sets it only
+when a skill asks for a level, and this section is that ask.
+
+#### A second dispatch runs one step up
+
+The lead's review can send a unit back: an acceptance criterion is unmet, or
+the change has a bug with a concrete failure. A small miss the lead fixes
+itself is not a dispatch. When the fix needs a new dispatch, **a second
+dispatch of the same unit runs one step up**, and its brief carries the
+review's findings:
+
+| The first dispatch ran on | The second runs on |
+| --- | --- |
+| the mid tier, and the lead runs on a stronger model | the lead's model, `default` effort |
+| anything else below the top tier at `xhigh` | the top tier at `xhigh` |
+| the top tier at `xhigh` | the same settings: no step is left |
+
+The second row covers the lead's own model, a lead that itself runs on the
+mid tier, and a model or effort the user set at the gate.
+
+**A second failed review stops the unit.** Ask the user. Two failures mean
+the unit's spec is wrong, and a stronger model does not repair a spec. A
+lane run has the same limit at its gate (`coordination-protocol.md` §3.5).
+
+When the unit is finished, `run.yaml` records the model and effort of its
+first attempt and the number of attempts (`SKILL.md` §"`run.yaml`").
+`scripts/unit_outcomes.py` counts, per model and effort, how many units
+passed first time across the runs of a project. The table above is a
+judgement, and that count is the evidence for changing it.
 
 ### Choosing a model and effort for a session
 

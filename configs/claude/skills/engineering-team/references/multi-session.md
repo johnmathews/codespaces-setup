@@ -119,7 +119,9 @@ single-writer rule binds it from there.
 4. Emit one hand-off prompt per lane (use `/prompt`). The human opens the
    sessions and pastes them in.
 5. **Reconcile**: poll `gh pr list`, read each `status-<lane>.md`, update the
-   board, and fold surprises back into the plan.
+   board, and fold surprises back into the plan. Copy each finished unit's
+   model, effort and attempts from its tick into `run.yaml`
+   (`../phases/phase-3-development.md` §"Implementation").
 6. **Writes no code and runs no lane.** The coordinator owns the gate
    (`coordination-protocol.md` §3), and a gate applied to your own work is not a
    gate — nor is a reviewer independent once it has written the code it reviews.

@@ -1,0 +1,6 @@
+run: r
+phase: 3
+scope: full
+units:
+  - { id: W1, status: done, model: sonnet, effort: default, attempts: 1 }
+  - { id: W2, status: done, model: opus, effort: default, attempts: twice }
