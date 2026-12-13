@@ -27,16 +27,21 @@ Same two gate-design rules as the sibling gates:
    calls that "suspicious", not invalid), a `run.yaml` that is merely behind
    the plan rather than contradicting it, and a unit section with no
    **Acceptance criteria** (W3) or **Dependencies** (W4) field, and one with
-   no **Model** or **Effort** field (W5). Those are the exception to "prose
+   no **Model** or **Effort** field (W5), or whose `Model:` names neither
+   `opus` nor `sonnet` (W6). Those are the exception to "prose
    fields are not checked" because Phase 3 acts on them mechanically: it
    checks a unit's dependencies before dispatching it, quotes its acceptance
    criteria to the subagent and reviews against them, and passes its model
    and effort to the dispatch. Only the field's presence is checked, never
    its quality.
 
-One field's VALUE is a hard failure: a `Model:` that names the smallest tier
-(E9). "No dispatch goes below the mid tier" is a floor, the name of the tier
-below it is unambiguous, and the fix is mechanical.
+One field's VALUE is a hard failure: a `Model:` that names a model the skill
+never uses (E9): the smallest tier (`haiku`), below the `sonnet` floor, or
+`fable`, which the user ruled out on cost. Both names are unambiguous and the
+fix is mechanical. Any other value that is not `opus` or `sonnet` (or the
+retired `inherit`, read as `opus`) is a warning (W6), not a failure: the field
+parser also reads prose lines that begin "Model:", so an allowlist as a hard
+failure would red honest plans.
 
 Cross-file: when a `run.yaml` sits beside the plan, its unit IDs must be a subset
 of the plan's — a `run.yaml` unit the plan doesn't declare is a phantom (hard
@@ -71,13 +76,16 @@ _FIELD = r"^\s*(?:[-*+]\s+|\d+[.)]\s+|\|\s*|#{{1,6}}\s+)?[*_]*\s*(?:{})\b"
 ACCEPTANCE_RE = re.compile(_FIELD.format(r"acceptance criteria|how it goes red"), re.I | re.M)
 DEPENDENCIES_RE = re.compile(_FIELD.format(r"dependencies|depends on"), re.I | re.M)
 # "Model" and "Effort" are ordinary words, so the label must be followed by a
-# colon or a table pipe: "- **Model:** sonnet", "Model: inherit", "| **Model** | fable |".
+# colon or a table pipe: "- **Model:** sonnet", "Model: opus", "| **Model** | opus |".
 _VALUE = r"\s*[*_]*\s*[:|]\s*[*_]*[ \t]*([^\n|]*)"
 _HEADING = r"^#{{1,6}}\s+[*_]*(?:{})[*_]*\s*:?\s*$"
 FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.M | re.S)
-# The smallest tier, which no unit may run on (team-structure.md §"Choosing a
-# model"). The same name model_usage.py flags in a transcript.
-FLOOR_RE = re.compile(r"haiku", re.I)
+# The models no unit may run on (team-structure.md §"Choosing a model"): the
+# smallest tier, below the floor, and fable, ruled out on cost. The same names
+# model_usage.py flags in a transcript.
+FORBIDDEN_RE = re.compile(r"haiku|fable", re.I)
+# The models a unit may name. `inherit` is retired and read as opus.
+ALLOWED_RE = re.compile(r"^(?:claude-)?(?:opus|sonnet|inherit)\b", re.I)
 
 
 def field_values(section: str, label: str) -> list[str]:
@@ -283,15 +291,20 @@ def check(plan_dir: pathlib.Path) -> tuple[list[str], list[str]]:
         # W5 — the model and effort Phase 3 passes to the dispatch. Presence only.
         models = field_values(section, "model")
         if not models or not field_values(section, "effort"):
-            warn("W5", None, f"{uid} has no `Model:` or no `Effort:` field — write \"inherit\" and \"default\" "
-                 "when the table gives them; Phase 3 passes both to the dispatch")
-        # E9 — the one value that is always wrong: the tier below the floor.
-        # Only the value's first word counts, so a note that mentions the
-        # floor ("sonnet, not haiku") does not fail an honest plan.
-        for value in models:
-            if FLOOR_RE.search(first_word(value)):
-                err("E9", None, f"{uid} `Model:` names the smallest tier ({first_word(value)}) — "
-                    "no unit runs below the mid tier")
+            warn("W5", None, f"{uid} has no `Model:` or no `Effort:` field — write \"opus\" or \"sonnet\", and "
+                 "\"default\" when the table gives it; Phase 3 passes both to the dispatch")
+        # E9 — the values that are always wrong: haiku and fable. Only the
+        # value's first word counts, so a note that mentions one ("sonnet, not
+        # haiku") does not fail an honest plan.
+        forbidden = [first_word(v) for v in models if FORBIDDEN_RE.search(first_word(v))]
+        for word in forbidden:
+            err("E9", None, f"{uid} `Model:` names {word} — units run on opus or sonnet only "
+                "(never below sonnet, never fable)")
+        # W6 — no value names a model the skill uses. A prose line that begins
+        # "Model:" is fine as long as a real field below it names one.
+        if models and not forbidden and not any(ALLOWED_RE.search(first_word(v)) for v in models):
+            warn("W6", None, f"{uid} `Model:` names neither opus nor sonnet "
+                 f"({', '.join(first_word(v) for v in models)}) — Phase 3 cannot pass it to the dispatch")
 
     # Cross-file: run.yaml (if present) must not name a unit the plan doesn't
     # declare (E8, phantom), and ideally mirrors every plan unit (W2, lagging).
@@ -347,10 +360,10 @@ def selftest() -> int:
             if errors:
                 print(f"FAIL {name}: expected green, got {sorted(codes)}")
                 failed += 1
-            elif warn_codes & {"W3", "W4", "W5"}:
+            elif warn_codes & {"W3", "W4", "W5", "W6"}:
                 # Every good plan writes these fields, in one form or another,
-                # so a W3/W4/W5 here is the field check missing a real field.
-                print(f"FAIL {name}: false field warning {sorted(warn_codes & {'W3', 'W4', 'W5'})}")
+                # so a W3-W6 here is the field check misreading a real field.
+                print(f"FAIL {name}: false field warning {sorted(warn_codes & {'W3', 'W4', 'W5', 'W6'})}")
                 failed += 1
             else:
                 print(f"ok   {name}: green ({sorted(warn_codes) or 'no warnings'})")

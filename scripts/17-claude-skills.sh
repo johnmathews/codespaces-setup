@@ -17,6 +17,10 @@
 #   - commands/prompt.md       -> /prompt
 #   - commands/sync-skills.md  -> /sync-skills, which runs
 #   - scripts/sync-skills.sh   -> ~/.claude/scripts/sync-skills.sh
+#   - hooks/block-fable.py     -> ~/.claude/hooks/block-fable.py, a PreToolUse
+#                                 hook that refuses any tool call naming a Fable
+#                                 model; registered in ~/.claude/settings.json
+#                                 by the script's own idempotent --install
 #
 # /sync-skills keeps this tree and a machine's ~/.claude equal in both
 # directions (it pulls before it pushes), so an edit made in ~/.claude reaches
@@ -52,7 +56,8 @@ CLAUDE_DIR="${HOME}/.claude"
 SKILLS_DIR="${CLAUDE_DIR}/skills"
 COMMANDS_DIR="${CLAUDE_DIR}/commands"
 SCRIPTS_DIR="${CLAUDE_DIR}/scripts"
-mkdir -p "${SKILLS_DIR}" "${COMMANDS_DIR}" "${SCRIPTS_DIR}"
+HOOKS_DIR="${CLAUDE_DIR}/hooks"
+mkdir -p "${SKILLS_DIR}" "${COMMANDS_DIR}" "${SCRIPTS_DIR}" "${HOOKS_DIR}"
 
 # Remove backup artifacts left by older versions of this script.
 #
@@ -134,5 +139,13 @@ deploy_file "${SRC_DIR}/commands/sync-skills.md" "${COMMANDS_DIR}/sync-skills.md
 # existing file's mode, which may predate the +x; set it every time.
 deploy_file "${SRC_DIR}/scripts/sync-skills.sh" "${SCRIPTS_DIR}/sync-skills.sh"
 chmod +x "${SCRIPTS_DIR}/sync-skills.sh"
+
+# Fable is never used (configs/claude/skills/engineering-team/references/
+# team-structure.md, "Choosing a model"); this hook is the backstop. --install
+# adds its PreToolUse entry to settings.json once and leaves everything else in
+# that file alone, so re-running is safe.
+deploy_file "${SRC_DIR}/hooks/block-fable.py" "${HOOKS_DIR}/block-fable.py"
+chmod +x "${HOOKS_DIR}/block-fable.py"
+python3 "${HOOKS_DIR}/block-fable.py" --install "${CLAUDE_DIR}/settings.json"
 
 log "Claude skills and commands deployed."

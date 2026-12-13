@@ -131,13 +131,15 @@ export const meta = {
 
 const { projectRoot, areas, lenses, surveyModel } = args
 
-// The surveyors take the mid tier (team-structure.md, "Choosing a model");
-// the consolidators inherit the lead's model. An allowlist, so a tier below
-// the mid tier, or a typo, falls back to inheriting: dearer, never weaker.
-const ALLOWED_SURVEY_MODELS = ['sonnet']
-const SURVEY_OPTS = ALLOWED_SURVEY_MODELS.includes(surveyModel) ? { model: surveyModel } : {}
-if (surveyModel && !SURVEY_OPTS.model) {
-  log(`surveyModel "${surveyModel}" is not allowed (${ALLOWED_SURVEY_MODELS.join(', ')}); surveyors inherit the lead's model`)
+// The surveyors take sonnet and the consolidators opus (team-structure.md,
+// "Choosing a model"). Every agent names its model: one that inherits runs on
+// the lead's, which may be Fable. An allowlist, so a smaller model, fable or a
+// typo falls back to opus: dearer, never weaker, never Fable.
+const ALLOWED_SURVEY_MODELS = ['sonnet', 'opus']
+const SURVEY_OPTS = { model: ALLOWED_SURVEY_MODELS.includes(surveyModel) ? surveyModel : 'opus' }
+const FOLD_OPTS = { model: 'opus' }
+if (surveyModel && !ALLOWED_SURVEY_MODELS.includes(surveyModel)) {
+  log(`surveyModel "${surveyModel}" is not allowed (${ALLOWED_SURVEY_MODELS.join(', ')}); surveyors run on opus`)
 }
 
 const FINDINGS = {
@@ -233,7 +235,7 @@ const results = await pipeline(
         ``,
         JSON.stringify({ area: area.key, reports: live }),
       ].join('\n'),
-      { label: `fold:${area.key}`, phase: 'Consolidate', schema: AREA },
+      { label: `fold:${area.key}`, phase: 'Consolidate', schema: AREA, ...FOLD_OPTS },
     )
   },
 )
@@ -258,9 +260,10 @@ Pass `args` as a real JSON value — `{projectRoot, areas, lenses, surveyModel}`
 JSON-encoded string. A stringified object arrives as one string and every
 `.map` in the script throws.
 
-Set `surveyModel` to the mid tier the Workflow tool lists (`sonnet` today; the script ignores any other value)
-(`team-structure.md` §"Choosing a model"), or leave it out to have every
-agent inherit the lead's model.
+Set `surveyModel` to `sonnet` (`team-structure.md` §"Choosing a model"), or leave it
+out to run the surveyors on `opus`. The script accepts only `sonnet` and `opus`, and
+runs the consolidators on `opus`. No agent in it inherits the lead's model, so none
+runs on Fable.
 
 ### Footguns
 

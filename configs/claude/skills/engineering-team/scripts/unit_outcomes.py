@@ -166,7 +166,7 @@ def selftest() -> int:
             encoding="utf-8")
         (runs / "b" / "run.yaml").write_text(
             "run: b\nphase: 3\nscope: full\nunits:   # a commented header\n"
-            "  - { id: W1, status: done, model: fable, effort: xhigh, attempts: 1 }\n"
+            "  - { id: W1, status: done, model: opus, effort: xhigh, attempts: 1 }\n"
             "  - { id: W2, status: abandoned, why: blocked, model: sonnet, effort: default, attempts: 2 }\n"
             "  - { id: W3, status: done, model: opus, attempts: 1 }\n"
             "  - { id: W4, status: done, model: opus, effort: default, attempts: twice }\n",
@@ -189,7 +189,7 @@ def selftest() -> int:
         sonnet = t.rows.get(("sonnet", "default"), Row())
         expect((sonnet.units, sonnet.first_time, sonnet.retried, sonnet.abandoned) == (3, 1, 1, 1),
                f"sonnet/default: 3 units, 1 first time, 1 retried, 1 abandoned; the in-progress unit is left out: {sonnet}")
-        expect(t.rows.get(("fable", "xhigh"), Row()).first_time == 1, "fable/xhigh: one unit, first time")
+        expect(t.rows.get(("opus", "xhigh"), Row()).first_time == 1, "opus/xhigh: one unit, first time")
         expect(t.rows.get(("opus", "default"), Row()).units == 1, "a unit with no effort: counted under default")
 
         text = render(t)

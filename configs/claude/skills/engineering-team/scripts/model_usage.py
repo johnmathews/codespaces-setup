@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Which model did each agent in this session run on, for how long, at what size?
 
-`references/team-structure.md` §"Choosing a model" names four dispatches that
-run on the mid tier and puts a floor under every dispatch: never below the mid
-tier. A rule about which model ran is a runtime claim, so its check has to be a
-runtime observation. This script reads that observation from the transcripts:
+`references/team-structure.md` §"Choosing a model" allows two models, `opus`
+and `sonnet`: never below `sonnet`, and never `fable`. A rule about which model
+ran is a runtime claim, so its check has to be a runtime observation. This script reads that observation from the transcripts:
 every assistant entry records the model that produced it and the API usage of
 its request, and every entry carries a timestamp.
 
@@ -30,6 +29,9 @@ What it flags:
 - **below floor**: an agent that ran on the smallest tier (a `haiku` model). The
   skill's floor forbids it, so the report ends with a FAIL line and exits 1.
   When the floor held, the report says nothing about it.
+- **on fable**: an agent, or the lead, that ran on a `fable` model. The skill
+  never uses it, so this fails too. An agent on Fable usually inherited a lead
+  on Fable: every dispatch names its model so that this cannot happen.
 - **pinned by its type**: an agent that asked for nothing but ran on a different
   family from the lead's. Its agent type's own definition set the model, which
   beats inheritance. Pass `model` explicitly when the tier matters.
@@ -41,8 +43,8 @@ Usage:
     model_usage.py --all                # one line per agent, not grouped
     model_usage.py --selftest
 
-Exit 0 with a report, 1 when an agent ran below the floor, 2 when no transcript
-is found.
+Exit 0 with a report, 1 when an agent ran below the floor or anything ran on
+fable, 2 when no transcript is found.
 """
 from __future__ import annotations
 
@@ -58,6 +60,7 @@ from datetime import datetime
 from pathlib import Path
 
 FLOOR_RE = re.compile(r"haiku", re.IGNORECASE)
+FABLE_RE = re.compile(r"fable", re.IGNORECASE)
 FAMILY_RE = re.compile(r"claude-([a-z]+)", re.IGNORECASE)
 
 
@@ -157,6 +160,8 @@ def flags(agent: Agent, lead_family: str) -> list[str]:
     out = []
     if any(FLOOR_RE.search(m) for m in agent.usage.models):
         out.append("BELOW FLOOR")
+    if any(FABLE_RE.search(m) for m in agent.usage.models):
+        out.append("ON FABLE")
     families = {family(m) for m in agent.usage.models}
     if agent.requested == "inherit":
         if lead_family and families and families != {lead_family}:
@@ -207,12 +212,15 @@ def report(lead: Usage, agents: list[Agent], per_agent: bool) -> tuple[str, int]
     lead_family = family(lead.models.most_common(1)[0][0]) if lead.models else ""
     # Grouped: Agent, Asked, Ran, Count, ... Per agent: Agent, Type, Asked, Ran, ...
     rows = [["lead", "-", "-", short(lead.ran)] if per_agent else ["lead", "-", short(lead.ran), "1"]]
-    rows[0] += [fmt_time(lead.seconds), fmt_tokens(lead.tokens_in + lead.tokens_out), ""]
-    below = 0
+    lead_on_fable = any(FABLE_RE.search(m) for m in lead.models)
+    rows[0] += [fmt_time(lead.seconds), fmt_tokens(lead.tokens_in + lead.tokens_out),
+                "ON FABLE" if lead_on_fable else ""]
+    below = fable = 0
     if per_agent:
         for a in agents:
             f = flags(a, lead_family)
             below += "BELOW FLOOR" in f
+            fable += "ON FABLE" in f
             name = a.name if len(a.name) <= 32 else a.name[:31] + "…"
             rows.append([name, a.agent_type, a.requested, short(a.usage.ran), fmt_time(a.usage.seconds),
                          fmt_tokens(a.usage.tokens_in + a.usage.tokens_out), "; ".join(f)])
@@ -224,6 +232,8 @@ def report(lead: Usage, agents: list[Agent], per_agent: bool) -> tuple[str, int]
             f = flags(members[0], lead_family)
             if "BELOW FLOOR" in f:
                 below += len(members)
+            if "ON FABLE" in f:
+                fable += len(members)
             group = Usage()
             for a in members:
                 group.add(a.usage)
@@ -241,7 +251,11 @@ def report(lead: Usage, agents: list[Agent], per_agent: bool) -> tuple[str, int]
         lines.append("No subagents.")
     if below:
         lines.append(f"FAIL: {below} agent(s) ran below the floor (team-structure.md, \"Choosing a model\")")
-    return "\n".join(lines), 1 if below else 0
+    if fable:
+        lines.append(f"FAIL: {fable} agent(s) ran on fable, which the skill never uses (team-structure.md, \"Choosing a model\")")
+    if lead_on_fable:
+        lines.append("FAIL: the lead ran on fable; switch with /model opus (team-structure.md, \"Choosing a model\")")
+    return "\n".join(lines), 1 if below or fable or lead_on_fable else 0
 
 
 def find_transcript(session_id: str, config_dir: Path) -> Path | None:
@@ -352,6 +366,19 @@ def selftest() -> int:
         text, code = report(lead, read_agents(root / "s1"), per_agent=False)
         expect(code == 1 and "BELOW FLOOR" in text and text.splitlines()[-1].startswith("FAIL: 1 agent"),
                "a haiku agent fails the floor: FAIL is the last line, exit 1")
+
+        agent("a7", {"agentType": "general-purpose", "description": "inherited fable"}, "claude-fable-5-2")
+        text, code = report(lead, [a for a in read_agents(root / "s1") if a.name == "inherited fable"], per_agent=True)
+        expect(code == 1 and "ON FABLE" in text and text.splitlines()[-1].startswith("FAIL: 1 agent(s) ran on fable"),
+               "an agent on fable fails: FAIL is the last line, exit 1")
+        (sub / "agent-a7.jsonl").unlink()
+        (sub / "agent-a7.meta.json").unlink()
+
+        fable_lead = root / "s2.jsonl"
+        fable_lead.write_text(asst("claude-fable-5-2"), encoding="utf-8")
+        text, code = report(read_usage(fable_lead, skip_sidechain=True), [], per_agent=False)
+        expect(code == 1 and cells(text, "lead")[-1] == "ON FABLE" and "the lead ran on fable" in text,
+               "a lead on fable is flagged on its row and fails")
 
         (sub / "agent-a6.jsonl").write_text(asst("claude-sonnet-5-5"), encoding="utf-8")  # no meta file
         a6 = [a for a in read_agents(root / "s1") if a.name == "agent-a6"]

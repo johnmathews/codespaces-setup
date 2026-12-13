@@ -86,6 +86,21 @@ A work repo is not a personal repo. Guidance that assumes an owner is
 wrong on a project owned by someone else, and a finding derived from that
 assumption is a false finding.
 
+## Models: `opus` and `sonnet`, never `fable`
+
+Every subagent, plan unit and hand-over session in this skill runs on `opus`
+or `sonnet`. **Fable is never used**: the user judged it never worth its
+cost. Two habits follow:
+
+- **Name the model on every dispatch.** An agent that omits `model` inherits
+  the lead's, and the lead may run on Fable.
+- **Check your own model at activation.** The system prompt names it. If it
+  is Fable, tell the user once, in one line, and suggest `/model opus`.
+
+Which of the two each job gets is in `references/team-structure.md`
+§"Choosing a model". A `PreToolUse` hook refuses a dispatch or a session
+start that names Fable, as a backstop.
+
 ## The run directory
 
 All artifacts for a run — `evaluation-report.md`, `improvement-plan.md`,
@@ -540,7 +555,8 @@ Register follows the file path.
 Load these on demand when their topic becomes relevant:
 
 - `references/team-structure.md` — roles (lead engineer, product owner,
-  engineer), output formatting, and how to ask questions.
+  engineer), which model each job runs on (`opus` or `sonnet`), output
+  formatting, and how to ask questions.
 - `references/specialists.md` — three **conditional** roles kept off by
   default: the test engineer (suite speed), the database engineer (schema,
   indexing, query shape), and the hot-path analyst (the code that runs most).

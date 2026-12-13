@@ -1,6 +1,6 @@
 # Session hand-over: starting the new session
 
-**Status:** active. **Last updated:** 2026-12-12. **Last verified:** 2026-12-12 (seven background sessions started and read back on Claude Code 2.1.346; `claude attach` not exercised).
+**Status:** active. **Last updated:** 2026-12-13. **Last verified:** 2026-12-12 (seven background sessions started and read back on Claude Code 2.1.346; `claude attach` not exercised).
 
 > Purpose
 >
@@ -45,9 +45,12 @@ When a session hands over to a new one, it starts the new session itself in the 
 ## 4. Model and effort
 
 The start command names a model and, where the rule says so, an effort. The
-table in `team-structure.md` gives the top tier to synthesis, planning and the
-coordinator, the mid tier to a session with only small units, and `default` to
-everything else. A model or effort the user names beats the table. Inside the
+table in `team-structure.md` gives `opus` to synthesis, planning, the
+coordinator and everything else, and `sonnet` to a session with only small
+units. It never uses `--model default`, which picks up the user's default model
+and may be Fable, and never Fable itself: a hook refuses a start command that
+names it ([unit-model-effort.md](unit-model-effort.md) §7). A model or effort
+the user names, within `opus` and `sonnet`, beats the table. Inside the
 new session, `/model <name>` and `/effort <level>` change both from the next
 message.
 

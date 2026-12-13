@@ -155,8 +155,10 @@ sessions at once and tells them apart by this name, so don't reuse the current s
 **Choose the new session's model and effort.** The start command names both. In an engineering-team
 run, take them from the table in
 `~/.claude/skills/engineering-team/references/team-structure.md` §"Choosing a model and effort for
-a session", by the work the new session starts with. Otherwise use `--model default` and no
-`--effort`. A model or effort the user named for this hand-over beats both.
+a session", by the work the new session starts with. Otherwise use `--model opus` and no
+`--effort`. A model or effort the user named for this hand-over beats both, within `opus` and
+`sonnet`. Never use `--model default`, which picks up the user's default model and may be Fable,
+and never `fable`: a hook refuses a start command that names it.
 
 **Then produce the two forms:**
 
@@ -209,7 +211,7 @@ starting one is the user's decision. Lane hand-offs (Step 4b) never use this ste
      command and start it once more.
    - If it prints `Workspace not trusted`, the folder has never been opened in Claude Code. That
      needs the user, so don't retry.
-   - Then run `claude logs <id>`. Its header names the model and effort, such as "Fable 5.2 with
+   - Then run `claude logs <id>`. Its header names the model and effort, such as "Opus 5.5 with
      xhigh effort". Check that they are the ones chosen and that the session is working on the
      prompt.
    - After a second failed start, or a refusal, stop trying. Show the command in Step 5 as usual and
@@ -247,7 +249,7 @@ Show the result in this order, so the last thing on screen is the answer to "can
    ```
 
    Use the model and effort from Step 4, and leave `--effort` out when it chose the default
-   effort. When either differs from `--model default` with no effort, say why in one line under
+   effort. When either differs from `--model opus` with no effort, say why in one line under
    the block. Show this command; don't run it (Step 4c is the one case where this session starts
    the new one). Start a fresh session with it rather than offering an already-open IDE or desktop
    session as an equivalent: `/rename` changes the name, not the remote-control or permission

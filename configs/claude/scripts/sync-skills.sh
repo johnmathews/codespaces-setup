@@ -67,6 +67,7 @@ ASSETS=(
   commands/prompt.md
   commands/sync-skills.md
   scripts/sync-skills.sh
+  hooks/block-fable.py
 )
 
 # Never synced: bytecode, OS litter, editor swap files.

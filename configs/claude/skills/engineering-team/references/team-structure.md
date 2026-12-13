@@ -116,79 +116,86 @@ They are independent choices.
 
 ### Choosing a model
 
-**Omit `model` and `effort` by default.** The agent then inherits the lead's
-model and runs at its usual effort, and every brief in this skill assumes
-that. Only the dispatches named in this section pass either one. Four go
-down to the mid tier: each is bounded or mechanical, or its output is checked
-again before anything rests on it. A unit at High risk goes up. A second
+**Two models, and only two: `opus` and `sonnet`.** Every dispatch, every plan
+unit and every session this skill starts runs on one of them. `opus` is the
+strong model and `sonnet` the cheaper one. **Never use `fable`**, however hard
+the job and whatever the tool lists: the user judged it never worth its cost.
+A model the tool adds later is not on the list until the user adds it here.
+A `PreToolUse` hook (`~/.claude/hooks/block-fable.py`) refuses any dispatch
+or session start that names Fable. That hook is the backstop, not the rule.
+
+**Name the model on every dispatch.** Pass `model: opus`, or `model: sonnet`
+where this section gives that. Never omit `model` to inherit. An agent that
+inherits runs on the lead's model, and the lead may run on Fable (a user
+default, or a `/model` change), so inheriting is the one path Fable has to a
+subagent. Effort works the other way: omit `effort` unless this section names
+a level, and the agent runs at its usual effort. Four dispatches go down to
+`sonnet`: each is bounded or mechanical, or its output is checked again
+before anything rests on it. A unit at High risk goes up to `xhigh`. A second
 dispatch of a unit that failed its review goes one step up.
 
-**Read the value off the tool, as with agent types.** The target is the
-mid tier, which sits below the lead's top model and above the smallest one.
-At the time of writing that is `sonnet`, on both the Agent tool and the
-Workflow `agent()` hook. Confirm it in the tool's description when you
-dispatch. If the tool lists no mid tier, or the lead already runs on it,
-omit `model` and dispatch as usual.
+**If the lead itself runs on Fable, say so once.** The system prompt names
+the session's model. Tell the user at activation, in one line, and suggest
+`/model opus`. The skill cannot change the model of the session it runs in.
+Every dispatch still names its model, so only the lead's own work runs on
+Fable until the user switches.
 
-**Never go below the mid tier.** No dispatch in this skill uses the
-smallest tier (`haiku` today). The tool's list also holds tiers below the
-mid tier, so "a cheaper tier" alone does not say which one is meant. The
-four dispatches below are judged safe on the mid tier only. A job too
-mechanical to need the mid tier gets a script instead: the footprint check
-in `coordination-protocol.md` §3.3 is `scripts/check_footprint.py`.
+**Confirm the alias in the tool's description**, as with agent types. Both
+the Agent tool and the Workflow `agent()` hook take `opus` and `sonnet` at
+the time of writing. If the tool lists no `sonnet`, pass `opus` for the four
+dispatches below. If it lists no `opus`, stop and ask the user: never reach
+for another model to fill the gap.
 
-| Dispatch | Where | Why the mid tier is safe |
+**Never go below `sonnet`.** No dispatch in this skill uses the
+smallest tier (`haiku` today). The four dispatches below are judged safe on
+`sonnet` only. A job too mechanical to need `sonnet` gets a script instead:
+the footprint check in `coordination-protocol.md` §3.3 is
+`scripts/check_footprint.py`.
+
+| Dispatch | Where | Why `sonnet` is safe |
 | --- | --- | --- |
 | Wide-survey surveyors (Stage 1) | `wide-survey.md` §"The script" | One lens on one area, with schema-bound output. The lead regrades every finding and disconfirms the load-bearing ones. |
 | Acceptance-criteria check | `coordination-protocol.md` §3.3 | Reads only the unit spec and the diff, and answers met or unmet per criterion. |
 | `/done`'s docs cross-check | `commands/done.md` §"Phase 2 — Documentation", item 2 | Checks each doc claim against the shipped code and cites `file:line`. |
 | Implementing an S unit | `phase-3-development.md` §"Implementation" | Only when the unit is sized S, its risk is not High, and it has acceptance criteria. The review gate and CI sit behind it. |
 
-**Everything else inherits.** That covers Phase 1's standard engineers and
-specialists, all Phase 2 planning, the wide-survey consolidators, Phase 1's
-disconfirmation, the conditional reviewers in `coordination-protocol.md`
-§3.3, and any unit sized M or L or without acceptance criteria. Each of
-these makes a judgement the run rests on, so the saving is not worth the
-risk. A unit at High risk does not inherit: it goes up, as the next table
-says.
+**Everything else runs on `opus`.** That covers Phase 1's standard engineers
+and specialists, all Phase 2 planning, the wide-survey consolidators, Phase
+1's disconfirmation, the conditional reviewers in `coordination-protocol.md`
+§3.3, and any unit sized M or L or without acceptance criteria. Each of these
+makes a judgement the run rests on, so the saving is not worth the risk.
 
-**An agent type can set its own model, and that beats inheriting.** A type
-from a plugin, or a built-in one, may set a model in its definition. Its
-agents then run on that model unless the dispatch names one. Transcripts on
-this machine show both directions: one type always ran on the smallest tier,
-and a code-review type always ran on the mid tier. So when the tier matters,
-pass `model` explicitly. An explicit value overrides the type's definition.
-That means the lead's own model for a job that must inherit, and the mid
-tier for the four dispatches above. `scripts/model_usage.py` shows what each
-agent actually ran on, when run by hand.
+**An agent type can set its own model, and only an explicit `model` beats
+it.** A type from a plugin, or a built-in one, may set a model in its
+definition. Transcripts on this machine show both directions: one type always
+ran on the smallest tier, and a code-review type always ran on `sonnet`.
+Naming the model on every dispatch settles that too. `scripts/model_usage.py`
+shows what each agent actually ran on, when run by hand, and fails a run in
+which any agent ran on Fable.
 
 #### A unit's model and effort come from the plan
 
 Phase 2 writes a `Model:` and an `Effort:` field into every unit
 (`phases/phase-2-planning.md` Step 3), from this table. The user sees them
-at the plan gate and can change any of them. Phase 3 passes them to the
-dispatch.
+at the plan gate and can change any of them, within `opus` and `sonnet`.
+Phase 3 passes them to the dispatch.
 
 | The unit | `Model:` | `Effort:` |
 | --- | --- | --- |
-| Size S, Risk below High, and it has acceptance criteria | the mid tier | `default` |
-| Risk High, whatever its size | the top tier | `xhigh` |
-| Anything else | `inherit` | `default` |
+| Size S, Risk below High, and it has acceptance criteria | `sonnet` | `default` |
+| Risk High, whatever its size | `opus` | `xhigh` |
+| Anything else | `opus` | `default` |
 
-- **The top tier** is the strongest model the Agent tool lists (`fable` at
-  the time of writing). High risk means auth, migrations, persistent state,
-  hot paths or a public API, where a wrong change costs the most and is the
-  hardest to undo. Those units are few, so the stronger model costs little.
-- **A High-risk unit always names the top tier**, even when the session that
-  writes the plan runs on it. A later session on another model may be the one
-  that dispatches the unit.
-- **`inherit`** means the dispatch omits `model`, so the unit runs on the
-  model of the session that dispatches it. When the agent type sets its own
-  model (above), pass that session's model by name instead. **`default`**
-  means the dispatch omits `effort`.
-- **No unit gets an effort below `default`.** The plan writes the model as
-  the alias the tool lists (`sonnet`, `fable`), so a later session reads the
-  same value.
+- **High risk** means auth, migrations, persistent state, hot paths or a
+  public API, where a wrong change costs the most and is the hardest to
+  undo. Those units are few, so the higher effort costs little.
+- **Every unit names its model**, so a later session on another model
+  dispatches it on the same one.
+- **`inherit` is retired.** A plan written before this rule may say
+  `inherit`: read it as `opus`. **`default`** means the dispatch omits
+  `effort`.
+- **No unit gets an effort below `default`.** `scripts/check_plan.py` fails
+  a `Model:` other than `opus`, `sonnet` or the retired `inherit` (E9).
 
 Pass the effort as the Agent tool's `effort` value. The tool sets it only
 when a skill asks for a level, and this section is that ask.
@@ -203,12 +210,13 @@ review's findings:
 
 | The first dispatch ran on | The second runs on |
 | --- | --- |
-| the mid tier, and the lead runs on a stronger model | the lead's model, `default` effort |
-| anything else below the top tier at `xhigh` | the top tier at `xhigh` |
-| the top tier at `xhigh` | the same settings: no step is left |
+| `sonnet`, at any effort | `opus`, `default` effort |
+| `opus` below `xhigh` | `opus` at `xhigh` |
+| `opus` at `xhigh` | the same settings: no step is left |
 
-The second row covers the lead's own model, a lead that itself runs on the
-mid tier, and a model or effort the user set at the gate.
+A model or effort the user set at the gate steps up the same way. There is
+no step above `opus` at `xhigh`: the next one would be Fable, and it is not
+on the list.
 
 **A second failed review stops the unit.** Ask the user. Two failures mean
 the unit's spec is wrong, and a stronger model does not repair a spec. A
@@ -230,35 +238,35 @@ covers one dispatch. This section covers a whole session.
 
 | The new session starts with | Model | Effort |
 | --- | --- | --- |
-| Phase 1 synthesis or Phase 2 planning | the top tier | `xhigh` |
-| The coordinator role | the top tier | the default |
-| Only units sized S, each with risk below High and with acceptance criteria | the mid tier | the default |
-| Anything else | `default` | the default |
+| Phase 1 synthesis or Phase 2 planning | `opus` | `xhigh` |
+| The coordinator role | `opus` | the default |
+| Only units sized S, each with risk below High and with acceptance criteria | `sonnet` | the default |
+| Anything else | `opus` | the default |
 
-- **The top tier** goes to the sessions every unit and lane rests on. The
-  plan and the gate verdicts are judgements, and those sessions decide far
-  more than they read, so the stronger model costs little there.
-- **The mid tier** uses the same test as "Implementing an S unit" above. One
+- **`opus` at `xhigh`** goes to synthesis and planning. The plan is a
+  judgement every unit and lane rests on, and those sessions decide far more
+  than they read, so the higher effort costs little there.
+- **`sonnet`** uses the same test as "Implementing an S unit" above. One
   unit sized M or L, at High risk, or without acceptance criteria moves the
-  session to `default`.
-- **`default`** is the user's own default model, which every start command
-  used before this rule existed.
+  session to `opus`.
+- **Never `--model default`.** It picks up the user's default model, which
+  may be Fable. Every start command names `opus` or `sonnet`.
 - **"The default" effort** means the start command carries no `--effort`.
 
 **Read the values off the CLI.** `claude --help` lists the model aliases and
-the effort levels. At the time of writing the top tier is `fable`, the mid
-tier is `sonnet`, and the levels are `low`, `medium`, `high`, `xhigh` and
-`max`. If a start fails on the model name, use `default`.
+the effort levels. At the time of writing the levels are `low`, `medium`,
+`high`, `xhigh` and `max`. If a start fails on the model name, stop and ask
+the user. Never fall back to `default` or to another model.
 
-**A session never runs below the mid tier, and never on an effort below the
-default.** A session follows the whole skill, and a smaller model or a lower
-effort saves little against the cost of a missed rule.
+**A session never runs below `sonnet`, never on `fable`, and never on an
+effort below the default.** A session follows the whole skill, and a smaller
+model or a lower effort saves little against the cost of a missed rule.
 
-**The user's word beats the table.** A model or an effort the user names for
-the hand-over is the one used. The hand-over report says which model and
-effort the session got and why, in one line. The user can change both in the
-new session with `/model <name>` and `/effort <level>`, and the change
-applies from the next message.
+**The user's word beats the table**, within `opus` and `sonnet`. A model or
+an effort the user names for the hand-over is the one used. The hand-over
+report says which model and effort the session got and why, in one line.
+The user can change both in the new session with `/model <name>` and
+`/effort <level>`, and the change applies from the next message.
 
 **The table is a judgement.** No run has measured it yet.
 `scripts/model_usage.py` shows the model each session and subagent ran on.
