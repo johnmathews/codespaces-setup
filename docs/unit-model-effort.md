@@ -1,6 +1,6 @@
 # Model and effort per plan unit
 
-**Status:** active. **Last updated:** 2026-12-13. **Last verified:** 2026-12-13 (`check_plan.py`, `check_run.py`, `model_usage.py`, `unit_outcomes.py` and `block-fable.py` selftests and the drift scan executed; the hook deployed into a scratch HOME and refused a Fable dispatch; no live session has yet hit the hook).
+**Status:** active. **Last updated:** 2026-12-13. **Last verified:** 2026-12-13 (the sync-skills test registered the hook; `check_plan.py`, `check_run.py`, `model_usage.py`, `unit_outcomes.py` and `block-fable.py` selftests and the drift scan executed; the hook deployed into a scratch HOME and refused a Fable dispatch; no live session has yet hit the hook).
 
 > Purpose
 >
@@ -111,7 +111,8 @@ Task, Workflow and Bash tools. It exits 2 with the reason on stderr, which
 Claude Code shows the model, and the model retries on `opus`.
 `scripts/17-claude-skills.sh` deploys it to `~/.claude/hooks/` and runs its
 `--install`, which adds one entry to `~/.claude/settings.json` and leaves the
-rest of that file as it was. It applies to every session, inside the skill or
+rest of that file as it was. `/sync-skills` runs the same `--install` at the
+end of every sync, so a machine that pulls the hook has it working at once. It applies to every session, inside the skill or
 not.
 
 What it cannot see: an agent that names no model inherits the lead's without
