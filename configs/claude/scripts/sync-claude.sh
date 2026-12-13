@@ -204,7 +204,7 @@ elif BASE="$(git -C "$REPO_DIR" rev-parse -q --verify "$BASE_REF" 2>/dev/null)";
 elif BASE="$(git -C "$REPO_DIR" rev-parse -q --verify "$LEGACY_BASE_REF" 2>/dev/null)"; then
   # Recorded under this script's old name. Moved now (not in a dry run), so
   # the old ref is read once and the machine keeps its place.
-  if ((! DRY_RUN)); then
+  if [[ "$DRY_RUN" == 0 ]]; then
     git -C "$REPO_DIR" update-ref "$BASE_REF" "$BASE"
     git -C "$REPO_DIR" update-ref -d "$LEGACY_BASE_REF"
     log "base moved from $LEGACY_BASE_REF to $BASE_REF"
