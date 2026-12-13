@@ -28,6 +28,12 @@ It waits only for the `ci` workflow's run on its commit. Other checks on the PR,
 container smoke test, need services outside GitHub, so they never hold up the merge; a failed one
 is named in a "note:" line. Pass that note on in the report's Notes line.
 
+**Hooks register themselves.** Every sync that is not a dry run, a conflict or a failure ends by
+running each hook asset's `--install` (`hooks/block-fable.py` today), which registers it in
+`~/.claude/settings.json` and changes nothing when it is already there. So a hook pulled onto this
+machine works at once, with no step for the user. The script prints one line per hook, ending
+"hook registered" or "hook already registered"; a hook that could not register is a "note:" line.
+
 ## The report
 
 Every run, whatever the outcome, is reported in this shape: every line, in this order, with
@@ -47,6 +53,8 @@ reports can be compared line by line.
 
 **Base:** <old short commit> → <new short commit>, or <short commit> (unchanged)
 
+**Hooks:** <hooks registered now>, already registered, or none (dry run)
+
 **Notes:** <each "note:" line the script printed, or none>
 
 **Needs from you:** <the one question to answer, or nothing>
@@ -61,8 +69,9 @@ paragraph.
    `skills/sitrep/SKILL.md`). With more than three, give them as a nested list under the line.
 3. **When anything was pulled**, end the Pulled line with "`~/.claude` changed; backups in
    `<backup path>`".
-4. **In a dry run**, the lines read "Would push", "Would pull" and "Would merge", and PR and Base
-   read "none (dry run)".
+4. **In a dry run**, the lines read "Would push", "Would pull" and "Would merge", and PR, Base
+   and Hooks read "none (dry run)". After a conflict or a failure, Hooks reads "none": no hook is
+   registered then.
 5. **Detail goes after the block**, never inside it: the conflicting hunks for a conflict, and the
    failing output for a failure. Nothing goes after the detail.
 
@@ -101,3 +110,7 @@ What each exit means and what to do about it. The answers go into the report abo
 Edit the `ASSETS` list in the script, and add or remove the matching `deploy_skill` /
 `deploy_file` line in the repo's `scripts/17-claude-skills.sh`. The script refuses an asset that
 line doesn't deploy, because a new Codespace would never install it.
+
+A hook goes under `hooks/` and must be an executable that takes `--install SETTINGS` and registers
+itself there idempotently, as `hooks/block-fable.py` does. The sync then registers it on every
+machine, and `17-claude-skills.sh` should run the same `--install` for a new Codespace.

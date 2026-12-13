@@ -24,6 +24,10 @@
 #   8. The CI gate, with a fake gh past the PR: it merges when the ci workflow
 #      passed even though another check (the smoke test) failed, and names that
 #      check; it merges nothing when the ci workflow failed.
+#   9. A gh merge that exits non-zero after the PR merged is a merge.
+#  10. Hooks: a real sync registers every hooks/* asset in settings.json, once,
+#      keeping the file's other settings; a dry run registers nothing; a
+#      settings.json that will not parse is a note, not a failed sync.
 
 set -uo pipefail
 
@@ -113,6 +117,7 @@ run --dry-run
 check "stops with exit 2" rc_is 2
 check "SKILL.md, changed on both sides, is a conflict" out_has "conflict ${DS}/SKILL.md"
 check "the deleted template is pulled back, not pushed as a deletion" out_has "pull ${DS}/templates/brand-doc.md"
+check "a dry run registers no hook" test ! -e "${WORK}/home/.claude/settings.json"
 
 echo "2. three-way plan against base B"
 run --dry-run --base "${B}"
@@ -254,6 +259,28 @@ local_edits
 FAKE_MERGE_RC=1 FAKE_MERGE_LANDS=0 run_fake_gh success
 check "gh errored and nothing merged: exit 1" rc_is 1
 check "it says the merge failed" out_has "the merge of .* failed"
+
+echo "10. hooks register themselves"
+hook_entries() {
+  python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(sum('block-fable.py' in h.get('command','') for e in d['hooks']['PreToolUse'] for h in e['hooks']))" \
+    "${WORK}/home/.claude/settings.json"
+}
+fresh_home
+echo '{"model": "opus"}' >"${WORK}/home/.claude/settings.json"
+git -C "${WORK}/repo" reset -q --hard "${B}"
+run --base "${B}"
+check "exit 0" rc_is 0
+check "the sync says it registered the hook" out_has "hooks/block-fable.py: hook registered"
+check "settings.json holds the hook once" test "$(hook_entries)" == 1
+check "and keeps its other settings" grep -q '"model": "opus"' "${WORK}/home/.claude/settings.json"
+run
+check "a second sync: already registered" out_has "hooks/block-fable.py: hook already registered"
+check "still once" test "$(hook_entries)" == 1
+echo '{ not json' >"${WORK}/home/.claude/settings.json"
+run
+check "a broken settings.json: still exit 0" rc_is 0
+check "and a note says the hook could not register" out_has "note: hooks/block-fable.py could not register"
+check "the broken file is left as it was" grep -q "not json" "${WORK}/home/.claude/settings.json"
 
 for wt in $(git -C "${WORK}/repo" worktree list --porcelain | awk '/^worktree /{print $2}' | tail -n +2); do
   git -C "${WORK}/repo" worktree remove --force "${wt}"

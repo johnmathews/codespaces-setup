@@ -30,7 +30,9 @@ Usage:
 
 `--install` adds one PreToolUse entry to SETTINGS (default
 `~/.claude/settings.json`) and leaves every other setting as it was. Run again,
-it changes nothing. `scripts/17-claude-skills.sh` runs it on every setup.
+it changes nothing. `scripts/17-claude-skills.sh` runs it on every setup, and
+`/sync-skills` (`scripts/sync-skills.sh`) after every sync, so a machine that
+pulls this file gets it registered with no further step.
 """
 from __future__ import annotations
 

@@ -391,6 +391,7 @@ configs/
     commands/prompt.md         # /prompt slash command
     commands/sync-skills.md    # /sync-skills: keeps ~/.claude and this tree equal (pulls before it pushes)
     scripts/sync-skills.sh     # the script /sync-skills runs, deployed to ~/.claude/scripts/
+    hooks/block-fable.py       # PreToolUse hook that refuses Fable; deployed to ~/.claude/hooks/ and registered in settings.json by setup and by /sync-skills
 scripts/
   01-apt-packages.sh    # Install CLI tools via apt
   02-nodejs.sh          # Install Node.js 22 (official tarball into /usr/local)
@@ -469,7 +470,8 @@ directly still works and is the fastest loop when you are editing the repo in pl
 - **Git identity**: `scripts/11-dotfiles.sh` sets global Git user details for the Codespace
 - **Claude skills/commands**: edit them in `~/.claude` on the main machine, then run `/sync-skills` there. It
   pulls any change made here into `~/.claude` first, then pushes its own, runs the skill checks, and merges a PR
-  into `main` (CLAUDE.md has the three-way rule). A Codespace picks them up with `bash setup.sh --group claude`. To add another skill or command, drop it into
+  into `main` (CLAUDE.md has the three-way rule). It ends by registering every hook under `configs/claude/hooks/`
+  in `~/.claude/settings.json`, so a pulled hook works with no extra step. A Codespace picks them up with `bash setup.sh --group claude`. To add another skill or command, drop it into
   `configs/claude/skills/<name>/` or `configs/claude/commands/<name>.md` and wire it into the deploy calls in
   `scripts/17-claude-skills.sh`. For the common case of just re-pushing the `engineering-team` skill after an
   edit, run `bash deploy-engineering-team-skill.sh` — it deploys *only* that skill and overwrites the local

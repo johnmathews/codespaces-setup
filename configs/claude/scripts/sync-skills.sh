@@ -27,6 +27,13 @@
 # base recorded. The main checkout is never written, except a fast-forward when
 # it is on a clean main.
 #
+# Last, every hook asset registers itself in ~/.claude/settings.json, so a hook
+# that was just pulled works with no further step. This runs at the end of every
+# sync that changes or confirms anything (not a dry run, a conflict or a
+# failure), and each hook's --install is idempotent, so an already registered
+# hook stays exactly as it was. A hook that cannot register is a "note:" line,
+# not a failed sync: the files are already synced either way.
+#
 # Usage: sync-skills.sh [--dry-run] [--base <commit>]
 #   --dry-run        print what each file would do, change nothing
 #   --base <commit>  use this repo commit as the base (the commit ~/.claude was
@@ -56,6 +63,8 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/sync-skills"
 # Paths relative to ~/.claude/. Each one must also be deployed by the repo's
 # scripts/17-claude-skills.sh, or a new Codespace would never install it; the
 # script checks this. Adding an asset means adding it here AND there.
+# A hook (hooks/*) must be an executable that takes `--install SETTINGS` and
+# registers itself there idempotently: register_hooks runs it after each sync.
 ASSETS=(
   skills/engineering-team
   skills/design-system
@@ -88,7 +97,7 @@ while (($#)); do
       shift
       ;;
     -h | --help)
-      sed -n '2,36p' "$0"
+      sed -n '2,45p' "$0"
       exit 0
       ;;
     *)
@@ -207,6 +216,24 @@ ff_main_checkout() {
   fi
 }
 
+# Register every hook asset in settings.json (see the header). Each hook's own
+# --install does the work and changes nothing when it is already registered.
+register_hooks() {
+  local asset f out
+  for asset in "${ASSETS[@]}"; do
+    [[ "$asset" == hooks/* ]] || continue
+    f="$LOCAL_BASE/$asset"
+    [[ -f "$f" ]] || continue
+    if [[ ! -x "$f" ]]; then
+      log "note: $asset is not executable, so it was not registered in $LOCAL_BASE/settings.json"
+    elif out="$("$f" --install "$LOCAL_BASE/settings.json" 2>&1)"; then
+      log "$asset: ${out##*: }"
+    else
+      log "note: $asset could not register in $LOCAL_BASE/settings.json: $(tail -1 <<<"$out")"
+    fi
+  done
+}
+
 # === PLAN ===
 #
 # One line per file that differs: "<action> <path>", action one of
@@ -272,6 +299,7 @@ if [[ ! -s "$PLAN" ]]; then
   if [[ "$DRY_RUN" == 0 ]]; then
     git -C "$REPO_DIR" update-ref "$BASE_REF" "$REMOTE"
     ff_main_checkout
+    register_hooks
   fi
   exit 0
 fi
@@ -345,6 +373,7 @@ if ! grep -qE '^(push|merge) ' "$PLAN"; then
   git -C "$REPO_DIR" update-ref "$BASE_REF" "$REMOTE"
   log "nothing to push. Base is now ${REMOTE:0:7}."
   ff_main_checkout
+  register_hooks
   exit 0
 fi
 
@@ -388,6 +417,7 @@ ET="$DEST_PREFIX/skills/engineering-team/scripts"
 DS="$DEST_PREFIX/skills/design-system/scripts"
 for s in check_report check_run check_plan check_board check_footprint check_adr_digest context_usage model_usage; do run_check python3 "$ET/$s.py" --selftest; done
 run_check python3 "$DEST_PREFIX/skills/issues/scripts/issue_labels.py" --selftest
+run_check python3 "$DEST_PREFIX/hooks/block-fable.py" --selftest
 run_check python3 "$DS/check_design_system.py" --selftest
 run_check python3 "$DS/design_preview.py" --selftest
 run_check node "$DS/render_previews.mjs" --selftest
@@ -484,3 +514,4 @@ if [[ "$(git -C "$REPO_DIR" rev-parse "origin/main:$DEST_PREFIX")" != "$(git -C 
 fi
 ff_main_checkout
 log "done. Base is now ${SYNCED:0:7}."
+register_hooks
