@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# sync-skills.sh — keep this machine's Claude Code skills and commands and the
-# codespaces-setup repo's copy (configs/claude/) equal, pulling before pushing.
+# sync-claude.sh — keep this machine's Claude Code assets (skills, commands,
+# scripts and hooks) and the codespaces-setup repo's copy (configs/claude/)
+# equal, pulling before pushing. Named sync-skills.sh until 2026-12-13, when
+# hooks joined the assets; the old name's base ref and files are migrated on
+# the first run (see LEGACY_* below).
 #
 # ~/.claude is where skills are usually edited, and configs/claude/ in
 # codespaces-setup is what every new Codespace installs. Either side can change:
 # an edit here, or a change merged into the repo from a Codespace or another
 # machine. So a sync is three-way, against the BASE: the repo commit this
-# machine last synced with (kept as refs/sync-skills/base in the checkout).
+# machine last synced with (kept as refs/sync-claude/base in the checkout).
 # For every file:
 #
 #   this machine == repo           nothing to do
@@ -18,7 +21,7 @@
 # is the only one that changed. Pulled files are backed up first (outside
 # ~/.claude/skills, which Claude Code scans).
 #
-# The script and its /sync-skills command are assets too, so the sync keeps
+# The script and its /sync-claude command are assets too, so the sync keeps
 # itself current. If it pulls a newer copy of the script that is running, it
 # restarts once on that copy, because bash reads a running script lazily.
 #
@@ -34,7 +37,7 @@
 # hook stays exactly as it was. A hook that cannot register is a "note:" line,
 # not a failed sync: the files are already synced either way.
 #
-# Usage: sync-skills.sh [--dry-run] [--base <commit>]
+# Usage: sync-claude.sh [--dry-run] [--base <commit>]
 #   --dry-run        print what each file would do, change nothing
 #   --base <commit>  use this repo commit as the base (the commit ~/.claude was
 #                    last installed from or synced to). Needed once on a machine
@@ -57,8 +60,12 @@ REPO_CANDIDATES=(
   /workspaces/.codespaces/.persistedshare/dotfiles
 )
 DEST_PREFIX="configs/claude"
-BASE_REF="refs/sync-skills/base"
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/sync-skills"
+BASE_REF="refs/sync-claude/base"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/sync-claude"
+# The old name's base ref, read when BASE_REF is missing and then moved to it,
+# and its two files in ~/.claude, removed after the first real sync.
+LEGACY_BASE_REF="refs/sync-skills/base"
+LEGACY_FILES=(commands/sync-skills.md scripts/sync-skills.sh)
 
 # Paths relative to ~/.claude/. Each one must also be deployed by the repo's
 # scripts/17-claude-skills.sh, or a new Codespace would never install it; the
@@ -74,8 +81,8 @@ ASSETS=(
   commands/done.md
   commands/merge-push.md
   commands/prompt.md
-  commands/sync-skills.md
-  scripts/sync-skills.sh
+  commands/sync-claude.md
+  scripts/sync-claude.sh
   hooks/block-fable.py
 )
 
@@ -85,7 +92,7 @@ EXCLUDES=(__pycache__ .DS_Store '*.pyc' '*.swp')
 # === OPTIONS AND HELPERS ===
 
 LOCAL_BASE="$HOME/.claude"
-SELF="$LOCAL_BASE/scripts/sync-skills.sh"
+SELF="$LOCAL_BASE/scripts/sync-claude.sh"
 ORIG_ARGS=("$@")
 DRY_RUN=0
 BASE_ARG=""
@@ -97,7 +104,7 @@ while (($#)); do
       shift
       ;;
     -h | --help)
-      sed -n '2,45p' "$0"
+      sed -n '2,48p' "$0"
       exit 0
       ;;
     *)
@@ -108,9 +115,9 @@ while (($#)); do
   shift
 done
 
-log() { echo "[sync-skills] $*"; }
+log() { echo "[sync-claude] $*"; }
 die() {
-  echo "[sync-skills] ERROR: $*" >&2
+  echo "[sync-claude] ERROR: $*" >&2
   exit "${2:-1}"
 }
 
@@ -194,6 +201,14 @@ if [[ -n "$BASE_ARG" ]]; then
   git -C "$REPO_DIR" merge-base --is-ancestor "$BASE" "$REMOTE" || die "--base $BASE_ARG is not on origin/main"
 elif BASE="$(git -C "$REPO_DIR" rev-parse -q --verify "$BASE_REF" 2>/dev/null)"; then
   :
+elif BASE="$(git -C "$REPO_DIR" rev-parse -q --verify "$LEGACY_BASE_REF" 2>/dev/null)"; then
+  # Recorded under this script's old name. Moved now (not in a dry run), so
+  # the old ref is read once and the machine keeps its place.
+  if [[ "$DRY_RUN" == 0 ]]; then
+    git -C "$REPO_DIR" update-ref "$BASE_REF" "$BASE"
+    git -C "$REPO_DIR" update-ref -d "$LEGACY_BASE_REF"
+    log "base moved from $LEGACY_BASE_REF to $BASE_REF"
+  fi
 else
   BASE=""
   log "no recorded base: files that differ can only be decided where history settles it"
@@ -232,6 +247,27 @@ register_hooks() {
       log "note: $asset could not register in $LOCAL_BASE/settings.json: $(tail -1 <<<"$out")"
     fi
   done
+}
+
+# Remove the old name's files from ~/.claude, backed up first. They are no
+# longer assets, so nothing else would ever take them away, and a stale
+# /sync-skills command would run a stale script.
+retire_legacy() {
+  local rel f backup
+  backup="$STATE_DIR/backups/$(date -u +%Y%m%dT%H%M%SZ)-renamed"
+  for rel in "${LEGACY_FILES[@]}"; do
+    f="$LOCAL_BASE/$rel"
+    [[ -e "$f" ]] || continue
+    mkdir -p "$backup/$(dirname "$rel")"
+    mv -f "$f" "$backup/$rel"
+    log "removed ~/.claude/$rel, the old name of /sync-claude (copy in $backup)"
+  done
+}
+
+# What every sync that changed or confirmed something ends with.
+after_sync() {
+  retire_legacy
+  register_hooks
 }
 
 # === PLAN ===
@@ -299,7 +335,7 @@ if [[ ! -s "$PLAN" ]]; then
   if [[ "$DRY_RUN" == 0 ]]; then
     git -C "$REPO_DIR" update-ref "$BASE_REF" "$REMOTE"
     ff_main_checkout
-    register_hooks
+    after_sync
   fi
   exit 0
 fi
@@ -342,7 +378,7 @@ BACKUP="$STATE_DIR/backups/$(date -u +%Y%m%dT%H%M%SZ)"
   fi
   # Written beside the file and renamed into place, never truncated in place:
   # one of these files may be this very script, still being read by bash.
-  tmp="$f.sync-skills.$$"
+  tmp="$f.sync-claude.$$"
   mkdir -p "$(dirname "$f")"
   if [[ "$action" == merge ]]; then
     cp "$MERGED_DIR/$(echo "$p" | tr / _)" "$tmp"
@@ -361,11 +397,11 @@ if grep -qE '^(pull|merge) ' "$PLAN"; then log "pulled into ~/.claude (previous 
 
 # A newer copy of this script came in: finish on it, once. Everything pulled so
 # far now matches the repo, so the restarted run plans only what is left.
-if grep -qE "^(pull|merge) $DEST_PREFIX/scripts/sync-skills.sh\$" "$PLAN" &&
+if grep -qE "^(pull|merge) $DEST_PREFIX/scripts/sync-claude.sh\$" "$PLAN" &&
      [[ "$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")" == "$(cd "$(dirname "$SELF")" && pwd -P)/$(basename "$SELF")" ]] &&
-     [[ -z "${SYNC_SKILLS_RESTARTED:-}" ]]; then
-  log "pulled a newer sync-skills.sh: restarting on it"
-  SYNC_SKILLS_RESTARTED=1 exec "$SELF" ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}
+     [[ -z "${SYNC_CLAUDE_RESTARTED:-}" ]]; then
+  log "pulled a newer sync-claude.sh: restarting on it"
+  SYNC_CLAUDE_RESTARTED=1 exec "$SELF" ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}
 fi
 
 # Only pulls: the repo already holds the result.
@@ -373,14 +409,14 @@ if ! grep -qE '^(push|merge) ' "$PLAN"; then
   git -C "$REPO_DIR" update-ref "$BASE_REF" "$REMOTE"
   log "nothing to push. Base is now ${REMOTE:0:7}."
   ff_main_checkout
-  register_hooks
+  after_sync
   exit 0
 fi
 
 # === PUSH: a worktree from origin/main, the checks, a PR, CI, the merge ===
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-BRANCH="sync-skills-$STAMP"
+BRANCH="sync-claude-$STAMP"
 WT="${TMPDIR:-/tmp}/codespaces-setup-$BRANCH"
 git -C "$REPO_DIR" worktree add -q -b "$BRANCH" "$WT" "$REMOTE"
 cleanup() {
@@ -439,16 +475,16 @@ run_check python3 tests/engineering-team-command-links/check_command_links.py
 run_check python3 tests/issue-labels/run.py
 
 changed="$(git -C "$WT" diff --cached --name-only | sed -E "s#^$DEST_PREFIX/(skills/[^/]+|commands/[^/]+).*#\1#" | sort -u)"
-subject="Sync Claude skills and commands from ~/.claude"
+subject="Sync Claude Code assets from ~/.claude"
 # Backticks below are Markdown for the PR body, not command substitution.
 # shellcheck disable=SC2016
 body="$(
   printf 'Brings %s/ up to date with ~/.claude for:\n\n' "$DEST_PREFIX"
   while IFS= read -r a; do printf -- '- `%s`\n' "$a"; done <<<"$changed"
   printf '\n```\n%s\n```\n\n' "$(git -C "$WT" diff --cached --stat)"
-  printf 'Made by `~/.claude/scripts/sync-skills.sh`, three-way against base %s: ' "${BASE:0:7}"
+  printf 'Made by `~/.claude/scripts/sync-claude.sh`, three-way against base %s: ' "${BASE:0:7}"
   printf '%s pushed, %s merged, %s pulled into ~/.claude first. ' "$(count push)" "$(count merge)" "$(count pull)"
-  printf 'The skill checks passed before the push.\n\nSync-Skills: %s\n' "$STAMP"
+  printf 'The skill checks passed before the push.\n\nSync-Claude: %s\n' "$STAMP"
 )"
 git -C "$WT" commit -q -m "$subject" -m "$body"
 SYNCED="$(git -C "$WT" rev-parse HEAD)"
@@ -463,7 +499,7 @@ log "PR: $pr_url"
 # not be held up by a CDN. Waiting on every check is how a failed Neovim plugin
 # download once stopped a sync.
 CI_WORKFLOW="ci.yml"
-POLL="${SYNC_SKILLS_POLL:-20}" # seconds; the test sets 0
+POLL="${SYNC_CLAUDE_POLL:-20}" # seconds; the test sets 0
 log "waiting for CI ($CI_WORKFLOW)"
 run_id=""
 # A run registers a few seconds after the PR opens.
@@ -514,4 +550,4 @@ if [[ "$(git -C "$REPO_DIR" rev-parse "origin/main:$DEST_PREFIX")" != "$(git -C 
 fi
 ff_main_checkout
 log "done. Base is now ${SYNCED:0:7}."
-register_hooks
+after_sync

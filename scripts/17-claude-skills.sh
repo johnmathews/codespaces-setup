@@ -15,14 +15,14 @@
 #   - commands/done.md         -> /done
 #   - commands/merge-push.md   -> /merge-push
 #   - commands/prompt.md       -> /prompt
-#   - commands/sync-skills.md  -> /sync-skills, which runs
-#   - scripts/sync-skills.sh   -> ~/.claude/scripts/sync-skills.sh
+#   - commands/sync-claude.md  -> /sync-claude, which runs
+#   - scripts/sync-claude.sh   -> ~/.claude/scripts/sync-claude.sh
 #   - hooks/block-fable.py     -> ~/.claude/hooks/block-fable.py, a PreToolUse
 #                                 hook that refuses any tool call naming a Fable
 #                                 model; registered in ~/.claude/settings.json
 #                                 by the script's own idempotent --install
 #
-# /sync-skills keeps this tree and a machine's ~/.claude equal in both
+# /sync-claude keeps this tree and a machine's ~/.claude equal in both
 # directions (it pulls before it pushes), so an edit made in ~/.claude reaches
 # here and every later Codespace. It syncs its own two files too.
 #
@@ -133,12 +133,22 @@ deploy_skill "${SRC_DIR}/skills/linear-chart" "${SKILLS_DIR}/linear-chart"
 deploy_file "${SRC_DIR}/commands/done.md"       "${COMMANDS_DIR}/done.md"
 deploy_file "${SRC_DIR}/commands/merge-push.md" "${COMMANDS_DIR}/merge-push.md"
 deploy_file "${SRC_DIR}/commands/prompt.md"     "${COMMANDS_DIR}/prompt.md"
-deploy_file "${SRC_DIR}/commands/sync-skills.md" "${COMMANDS_DIR}/sync-skills.md"
+deploy_file "${SRC_DIR}/commands/sync-claude.md" "${COMMANDS_DIR}/sync-claude.md"
 
 # The command runs this script by path, so it must be executable. cp keeps an
 # existing file's mode, which may predate the +x; set it every time.
-deploy_file "${SRC_DIR}/scripts/sync-skills.sh" "${SCRIPTS_DIR}/sync-skills.sh"
-chmod +x "${SCRIPTS_DIR}/sync-skills.sh"
+deploy_file "${SRC_DIR}/scripts/sync-claude.sh" "${SCRIPTS_DIR}/sync-claude.sh"
+chmod +x "${SCRIPTS_DIR}/sync-claude.sh"
+
+# /sync-claude was /sync-skills until 2026-12-13. Remove the old command and
+# script from a Codespace provisioned before the rename: a stale /sync-skills
+# would run a stale script. Both are in git history, so no copy is kept.
+for old in "${COMMANDS_DIR}/sync-skills.md" "${SCRIPTS_DIR}/sync-skills.sh"; do
+  if [[ -e "${old}" ]]; then
+    log "${old}: removing (renamed to sync-claude)"
+    rm -f "${old}"
+  fi
+done
 
 # Fable is never used (configs/claude/skills/engineering-team/references/
 # team-structure.md, "Choosing a model"); this hook is the backstop. --install

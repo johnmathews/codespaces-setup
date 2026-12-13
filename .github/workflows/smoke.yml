@@ -10,11 +10,11 @@ name: smoke
 # download and install real tools from apt mirrors, GitHub releases, nodejs.org,
 # npm and PyPI, so its result depends on services outside this repo being up. A
 # red here means "look at the log": a defect in an installer, or an outage
-# upstream. ci.yml is the gate, and /sync-skills merges on ci.yml alone.
+# upstream. ci.yml is the gate, and /sync-claude merges on ci.yml alone.
 #
 # It used to be a job inside ci.yml with continue-on-error. That kept the
 # workflow's conclusion green, but the PR still showed a red check, and
-# /sync-skills, which then waited on every check, refused to merge a change to
+# /sync-claude, which then waited on every check, refused to merge a change to
 # skill docs because a Neovim plugin download had failed.
 
 on:

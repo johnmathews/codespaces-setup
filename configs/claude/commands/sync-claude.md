@@ -1,15 +1,17 @@
-# Sync Skills & Commands with codespaces-setup
+# Sync ~/.claude with codespaces-setup
 
-Run `~/.claude/scripts/sync-skills.sh` and report what it did, in the fixed shape under "The
+Run `~/.claude/scripts/sync-claude.sh` and report what it did, in the fixed shape under "The
 report" below.
 
 The script keeps this machine's `~/.claude` and the codespaces-setup repo's copy
 (`johnmathews/codespaces-setup`, `configs/claude/`, checked out at `~/projects/codespaces`) equal
-for the skills and commands it lists. Every new Codespace installs from that copy. It does not copy
-anything to other machines.
+for the assets it lists: skills, commands, its own script and hooks. Every new Codespace installs
+from that copy. It does not copy anything to other machines. It was `/sync-skills` until
+2026-12-13; its first run under the new name moves the old sync point to the new ref and removes the
+old command and script from `~/.claude`, keeping a copy in the backups folder.
 
 It **pulls before it pushes**. Each file is compared three ways against the base, the repo commit
-this machine last synced with (`refs/sync-skills/base` in the checkout):
+this machine last synced with (`refs/sync-claude/base` in the checkout):
 
 | This machine | Repo | Result |
 | --- | --- | --- |
@@ -82,7 +84,7 @@ What each exit means and what to do about it. The answers go into the report abo
 - **Exit 0**: `in sync`, `pushed`, `pulled` or `pushed and pulled`. Needs from you: nothing.
 - **Exit 2, "in conflict"** (`conflict`): nothing was changed. Both sides changed the listed files
   in overlapping places. The merge attempts, with conflict markers, are in
-  `~/.local/state/sync-skills/conflicts/<time>/`. Show the conflicting hunks as the detail, and
+  `~/.local/state/sync-claude/conflicts/<time>/`. Show the conflicting hunks as the detail, and
   ask how to resolve them as Needs from you. Resolve in `~/.claude` (bring the repo's change into
   the file), then run the sync again. Never resolve by discarding the repo's side without asking.
 - **Exit 2, "no recorded base"** (`no base`): this machine has never synced, so a file that

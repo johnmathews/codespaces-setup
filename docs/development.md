@@ -1,6 +1,6 @@
 # Development
 
-**Status:** active. **Last updated:** 2026-12-12. **Last verified:** 2026-12-12 (every engineering-team gate, `unit_outcomes.py --selftest`, the drift-scan and the link-check executed; the sync-skills test 2026-12-03; the issue-label test 2026-11-27; shellcheck and shfmt 2026-10-31; the design-system and skill-version commands 2026-10-24; the rest last executed 2026-09-01). **Covers:** `configs/claude/skills/issues/**`, `setup.sh`, `scripts/**`, `ci/**`, `.github/workflows/ci.yml`, `.github/workflows/smoke.yml`, `tests/setup-resilience/**`, `configs/claude/skills/design-system/scripts/**`, `configs/claude/scripts/**`, `tests/sync-skills/**`, `configs/claude/skills/issues/scripts/issue_labels.py`, `tests/issue-labels/**`.
+**Status:** active. **Last updated:** 2026-12-12. **Last verified:** 2026-12-12 (every engineering-team gate, `unit_outcomes.py --selftest`, the drift-scan and the link-check executed; the sync-claude test 2026-12-03; the issue-label test 2026-11-27; shellcheck and shfmt 2026-10-31; the design-system and skill-version commands 2026-10-24; the rest last executed 2026-09-01). **Covers:** `configs/claude/skills/issues/**`, `setup.sh`, `scripts/**`, `ci/**`, `.github/workflows/ci.yml`, `.github/workflows/smoke.yml`, `tests/setup-resilience/**`, `configs/claude/skills/design-system/scripts/**`, `configs/claude/scripts/**`, `tests/sync-claude/**`, `configs/claude/skills/issues/scripts/issue_labels.py`, `tests/issue-labels/**`.
 
 
 This repo is a set of provisioning shell scripts — there is no application code,
@@ -35,11 +35,11 @@ every check can be run locally with the same commands.
 shellcheck setup.sh deploy-engineering-team-skill.sh scripts/*.sh ci/*.sh \
   bin/setup-status bin/codespaces-update .devcontainer/post-create.sh \
   tests/setup-resilience/run.sh tests/claude-config-dir/run.sh \
-  configs/claude/scripts/sync-skills.sh tests/sync-skills/run.sh
+  configs/claude/scripts/sync-claude.sh tests/sync-claude/run.sh
 
 # Formatting (‑d = show diff and fail if anything is unformatted; ‑w = rewrite in place)
-shfmt -i 2 -ci -kp -d setup.sh deploy-engineering-team-skill.sh scripts ci bin .devcontainer configs/claude/scripts tests/sync-skills
-shfmt -i 2 -ci -kp -w setup.sh deploy-engineering-team-skill.sh scripts ci bin .devcontainer configs/claude/scripts tests/sync-skills  # auto-fix
+shfmt -i 2 -ci -kp -d setup.sh deploy-engineering-team-skill.sh scripts ci bin .devcontainer configs/claude/scripts tests/sync-claude
+shfmt -i 2 -ci -kp -w setup.sh deploy-engineering-team-skill.sh scripts ci bin .devcontainer configs/claude/scripts tests/sync-claude  # auto-fix
 
 # Step-array wiring
 bash ci/lint-steps.sh
@@ -80,9 +80,9 @@ python3 tests/engineering-team-drift/drift_scan.py
 # setup resilience + retry helper (also run in CI; fully headless)
 bash tests/setup-resilience/run.sh
 
-# /sync-skills against a bare clone standing in for GitHub (also run in CI; needs gh
+# /sync-claude against a bare clone standing in for GitHub (also run in CI; needs gh
 # signed in, node and uv). Commit first: it tests the tree of this checkout's HEAD.
-bash tests/sync-skills/run.sh
+bash tests/sync-claude/run.sh
 ```
 
 The resilience suite also exercises the Neovim bootstrap/sync wrappers over fake
@@ -96,7 +96,7 @@ CI also exercises the account-wide dotfiles environment with `universal:6`.
 ### What gates and what only reports
 
 `ci.yml` is the gate, and its result must not depend on a service outside
-GitHub being up: `/sync-skills` merges on its run alone, so a red there has to
+GitHub being up: `/sync-claude` merges on its run alone, so a red there has to
 mean a defect in this repo. shellcheck and shfmt come from GitHub release
 assets (shfmt was a Docker Hub image), the zsh install retries, and the one
 PyPI package (fontTools, with brotli) is kept in GitHub's uv cache and retried
@@ -185,7 +185,7 @@ never in `~/.claude`, because the next deploy overwrites `~/.claude`.
 | A Codespace | `codespaces-update claude` (or `bash setup.sh --group claude`) | Pulls this checkout first, then both skills and the slash commands |
 | This machine, from a checkout | `bash scripts/17-claude-skills.sh` | Both skills and the slash commands; **skips** each one whose tree already matches (`diff -rq`) |
 | Just `engineering-team`, after an edit | `bash deploy-engineering-team-skill.sh` | Only that skill, overwritten **unconditionally**, so the bytes on disk are exactly the repo's |
-| Remote hosts (`agent`) | `/sync-skills`, i.e. `~/.claude/scripts/sync-skills.sh` | Mirrors this machine's `~/.claude` copies of both skills, so deploy locally first. That script lives in `~/.claude`, not in this repo |
+| Remote hosts (`agent`) | `/sync-claude`, i.e. `~/.claude/scripts/sync-claude.sh` | Mirrors this machine's `~/.claude` copies of both skills, so deploy locally first. That script lives in `~/.claude`, not in this repo |
 
 None of them writes a `.bak`: `~/.claude/skills/` is scanned, so a backup
 directory registers as a *duplicate skill* rather than sitting inertly beside the

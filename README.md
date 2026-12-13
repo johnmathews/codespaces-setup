@@ -357,7 +357,7 @@ The script is idempotent – safe to run multiple times.
 | **atuin**                   | latest   | Shell history (local, no sync in Codespaces)                                                                                |
 | **uv**                      | latest   | Python package manager                                                                                                      |
 | **Claude Code**             | latest   | AI coding assistant CLI                                                                                                     |
-| **Claude skills/commands**  | —        | Personal `/engineering-team`, `/design-system`, `/sitrep` and `issues` skills + `/done`, `/merge-push`, `/prompt` and `/sync-skills` slash commands (and the script `/sync-skills` runs), deployed into `~/.claude` |
+| **Claude skills/commands**  | —        | Personal `/engineering-team`, `/design-system`, `/sitrep` and `issues` skills + `/done`, `/merge-push`, `/prompt` and `/sync-claude` slash commands (and the script `/sync-claude` runs), deployed into `~/.claude` |
 | **GitHub CLI** (`gh`)       | v2.95.0  | GitHub from the terminal; also used as git's credential helper                                                              |
 | **Azure CLI** (`az`)        | v2.68.0  | Azure from the terminal; installed via `uv` (isolated env; works behind the TLS-intercepting proxy)                         |
 | **Zsh** + **Oh My Zsh**     | —        | Shell                                                                                                                       |
@@ -389,9 +389,9 @@ configs/
     commands/done.md           # /done slash command
     commands/merge-push.md     # /merge-push slash command
     commands/prompt.md         # /prompt slash command
-    commands/sync-skills.md    # /sync-skills: keeps ~/.claude and this tree equal (pulls before it pushes)
-    scripts/sync-skills.sh     # the script /sync-skills runs, deployed to ~/.claude/scripts/
-    hooks/block-fable.py       # PreToolUse hook that refuses Fable; deployed to ~/.claude/hooks/ and registered in settings.json by setup and by /sync-skills
+    commands/sync-claude.md    # /sync-claude: keeps ~/.claude and this tree equal (pulls before it pushes)
+    scripts/sync-claude.sh     # the script /sync-claude runs, deployed to ~/.claude/scripts/
+    hooks/block-fable.py       # PreToolUse hook that refuses Fable; deployed to ~/.claude/hooks/ and registered in settings.json by setup and by /sync-claude
 scripts/
   01-apt-packages.sh    # Install CLI tools via apt
   02-nodejs.sh          # Install Node.js 22 (official tarball into /usr/local)
@@ -468,7 +468,7 @@ directly still works and is the fastest loop when you are editing the repo in pl
 - **Aliases**: edit `configs/.zsh_aliases` then re-run `bash setup.sh --group shell`
 - **Git aliases**: edit `configs/.gitconfig_managed` then re-run `bash setup.sh --group shell`
 - **Git identity**: `scripts/11-dotfiles.sh` sets global Git user details for the Codespace
-- **Claude skills/commands**: edit them in `~/.claude` on the main machine, then run `/sync-skills` there. It
+- **Claude skills/commands**: edit them in `~/.claude` on the main machine, then run `/sync-claude` there. It
   pulls any change made here into `~/.claude` first, then pushes its own, runs the skill checks, and merges a PR
   into `main` (CLAUDE.md has the three-way rule). It ends by registering every hook under `configs/claude/hooks/`
   in `~/.claude/settings.json`, so a pulled hook works with no extra step. A Codespace picks them up with `bash setup.sh --group claude`. To add another skill or command, drop it into
@@ -501,8 +501,8 @@ locally:
 shellcheck setup.sh deploy-engineering-team-skill.sh scripts/*.sh ci/*.sh \
   bin/setup-status bin/codespaces-update .devcontainer/post-create.sh \
   tests/setup-resilience/run.sh tests/claude-config-dir/run.sh \
-  configs/claude/scripts/sync-skills.sh tests/sync-skills/run.sh
-shfmt -i 2 -ci -kp -d setup.sh deploy-engineering-team-skill.sh scripts ci bin .devcontainer configs/claude/scripts tests/sync-skills
+  configs/claude/scripts/sync-claude.sh tests/sync-claude/run.sh
+shfmt -i 2 -ci -kp -d setup.sh deploy-engineering-team-skill.sh scripts ci bin .devcontainer configs/claude/scripts tests/sync-claude
 
 # structural gates
 bash ci/lint-steps.sh                    # every scripts/NN-*.sh is wired into STEPS,
