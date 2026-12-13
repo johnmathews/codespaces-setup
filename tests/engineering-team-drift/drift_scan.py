@@ -65,9 +65,11 @@ ISSUES_HOME = DEPLOYED + "issues/references/issues.md"
 # Curated invariants: name -> (home file relative to SKILL, signature regex that
 # must appear at the home). Kept small and load-bearing on purpose; extend it when
 # rule-ownership.md gains a cross-cutting invariant worth guarding.
-MODEL_FLOOR_SIG = r"Never go below the mid tier\.\*\*\s+No dispatch in this skill uses the\s+smallest tier"
+MODEL_FLOOR_SIG = r"Never go below `sonnet`\.\*\*\s+No dispatch in this skill uses the\s+smallest tier"
 
-SESSION_FLOOR_SIG = r"A session never runs below the mid tier, and never on an effort below the\s+default"
+NO_FABLE_SIG = r"Two models, and only two: `opus` and `sonnet`\.\*\*[\s\S]{0,300}Never use `fable`"
+
+SESSION_FLOOR_SIG = r"A session never runs below `sonnet`, never on `fable`, and never on an\s+effort below the default"
 
 UNIT_STEP_UP_SIG = r"a second\s+dispatch of the same unit runs one step up"
 
@@ -88,6 +90,9 @@ SIGNATURES: dict[str, tuple[str, str]] = {
     # The model floor: no dispatch goes below the mid tier. Both halves, so a
     # rewrite that keeps the heading but drops the rule still reds.
     "model-floor": ("references/team-structure.md", MODEL_FLOOR_SIG),
+    # The ceiling: only opus and sonnet, never fable. The user's cost call; the
+    # hook in configs/claude/hooks/ is the backstop, this text is the rule.
+    "no-fable": ("references/team-structure.md", NO_FABLE_SIG),
     # The same floor for a whole session started by a hand-over, plus the
     # effort floor. /prompt Step 4 reads its model and effort from this rule.
     "session-model-floor": ("references/team-structure.md", SESSION_FLOOR_SIG),
@@ -500,8 +505,9 @@ def _sig_literal(sig: str) -> str:
         r"\[VERIFIED\].{0,80}\[SUPPORTED\].{0,80}\[SUSPECTED\]": "[VERIFIED] [SUPPORTED] [SUSPECTED]",
         r"\$RUN_DIR.{0,40}main checkout.{0,40}never|"
         r"\$RUN_DIR.{0,40}never.{0,40}main checkout": "$RUN_DIR lives in the main checkout, never in a worktree",
-        MODEL_FLOOR_SIG: "Never go below the mid tier.** No dispatch in this skill uses the smallest tier",
-        SESSION_FLOOR_SIG: "A session never runs below the mid tier, and never on an effort below the default",
+        MODEL_FLOOR_SIG: "Never go below `sonnet`.** No dispatch in this skill uses the smallest tier",
+        NO_FABLE_SIG: "Two models, and only two: `opus` and `sonnet`.** Never use `fable`",
+        SESSION_FLOOR_SIG: "A session never runs below `sonnet`, never on `fable`, and never on an effort below the default",
         UNIT_STEP_UP_SIG: "a second dispatch of the same unit runs one step up",
     }
     return samples.get(sig, sig.replace("\\", ""))

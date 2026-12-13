@@ -345,12 +345,13 @@ investigate the unit competently and then be unable to change a single file. See
 "Choosing an agent type" in `../references/team-structure.md`.
 
 **The unit's plan fields say what it runs on.** Pass the unit's `Model:` and
-`Effort:` to the dispatch: `inherit` means omit `model`, and `default` means omit
-`effort`. If the agent type sets its own model, pass this session's model by name
-for `inherit`. The fields come from the table in "Choosing a model" in
-`../references/team-structure.md`: a unit sized S, with risk below High and with
-acceptance criteria, goes to the mid tier, never below it; a unit at High risk goes
-to the top tier at `xhigh`; every other unit inherits the lead's model.
+`Effort:` to the dispatch. Always pass `model`, even when it matches this session's:
+an omitted model inherits the lead's, which may be Fable. `default` means omit
+`effort`. An older plan's `inherit` means `opus`. The fields come from the table in
+"Choosing a model" in `../references/team-structure.md`: a unit sized S, with risk
+below High and with acceptance criteria, goes to `sonnet`, never below it; a unit at
+High risk goes to `opus` at `xhigh`; every other unit goes to `opus`. No unit runs on
+`fable`.
 
 **Do not create nested worktrees here.** This session is already in one; parallel
 units inside it use subagent parallelism. That is the right rule for a solo run —
@@ -481,8 +482,8 @@ unit back.
 1. **A small miss:** fix it in place. That is not a dispatch.
 2. **Anything larger:** dispatch the unit again, **one step up** from the first
    dispatch, with the review's findings in the brief. The steps are in
-   `../references/team-structure.md` §"A second dispatch runs one step up": the mid
-   tier goes to the lead's model, and the lead's model goes to the top tier at `xhigh`.
+   `../references/team-structure.md` §"A second dispatch runs one step up": `sonnet`
+   goes to `opus`, and `opus` goes to `opus` at `xhigh`. Nothing goes to `fable`.
 3. **A second failed review:** stop the unit and ask the user
    ("Pausing for user input" above), saying what failed twice. Two failures mean the
    unit's spec is wrong. The answer is either a corrected spec and a third attempt, or
@@ -494,8 +495,8 @@ entry gains the model and effort of its first attempt and the number of attempts
 
 - **An attempt** is one dispatch of the unit, or the lead implementing it itself. A
   fix the lead makes after a review is not an attempt.
-- **The model** is the alias that ran, in lower case, so an inherited model is
-  recorded by name (`opus`). Write `lead` when the lead did the first attempt itself.
+- **The model** is the alias that ran, in lower case (`opus`, `sonnet`). Write `lead`
+  when the lead did the first attempt itself.
 - **A unit abandoned before any attempt** gets none of the three fields.
 - **On a lane run** the worker does not write `run.yaml`. It writes the three values
   in the unit's tick in `status-<lane>.md` ("W2 done: sonnet, default, 2 attempts"),

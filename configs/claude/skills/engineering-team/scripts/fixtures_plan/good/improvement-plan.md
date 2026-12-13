@@ -31,7 +31,7 @@ units:
 - **Priority:** Medium
 - **Risk:** Low
 - **Size:** S
-- **Model:** inherit
+- **Model:** opus
 - **Effort:** default
 - **Files (footprint):** `src/widget.py`
 - **Dependencies:** none

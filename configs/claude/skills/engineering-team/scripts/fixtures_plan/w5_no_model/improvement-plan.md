@@ -24,7 +24,7 @@ units:
 ## W2: Document the cache setting
 
 - **ID:** W2
-- **Model:** inherit
+- **Model:** opus
 - **Dependencies:** W1
 - **Acceptance criteria:** `docs/config.md` §2 names the setting and its default.
 

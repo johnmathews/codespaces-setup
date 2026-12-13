@@ -413,8 +413,8 @@ Handing over is cheap by design. `run.yaml`, the plan and
    start command. If neither the command nor its instructions are available,
    write the same hand-over file by hand (in `$RUN_DIR/handover-<utc>.md` for
    a run, otherwise under `~/.claude/handovers/`) and show the same launch
-   command: `cd "<absolute worktree or checkout path>" && claude --dangerously-skip-permissions --model default --remote-control --name "<session name>"`.
-   Replace `default` and add `--effort` where `team-structure.md` §"Choosing a
+   command: `cd "<absolute worktree or checkout path>" && claude --dangerously-skip-permissions --model opus --remote-control --name "<session name>"`.
+   Change `opus` to `sonnet` and add `--effort` where `team-structure.md` §"Choosing a
    model and effort for a session" says so. Show the command, as the reply's
    first code block and the paste line as its second; don't run it.
    **When the user asked this session to start the new one**, `prompt.md`

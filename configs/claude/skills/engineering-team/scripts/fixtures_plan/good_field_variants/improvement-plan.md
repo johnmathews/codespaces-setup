@@ -17,7 +17,7 @@ units:
 
 ID: W1
 Depends on: nothing
-Model: inherit
+Model: opus
 Effort: default
 
 ### Acceptance criteria
@@ -30,6 +30,6 @@ Effort: default
 | --- | --- |
 | **ID** | W2 |
 | **Dependencies** | W1 |
-| **Model** | fable |
+| **Model** | opus |
 | **Effort** | xhigh |
 | **How it goes red** | the job logs `KeyError: 'amount'` |

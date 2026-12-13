@@ -204,8 +204,8 @@ affordable.
 | Unit sized M or larger | `code-reviewer` or `/code-review` |
 
 Name agent types from the roster the session provides (`references/team-structure.md`).
-The acceptance-criteria check runs on the mid tier (never below it), and the conditional
-reviewers inherit the lead's model (`references/team-structure.md` §"Choosing a model").
+The acceptance-criteria check runs on `sonnet` (never below it), and the conditional
+reviewers run on `opus` (`references/team-structure.md` §"Choosing a model").
 
 ### 3.4 What makes a verdict `CHANGES` — exactly four things
 
