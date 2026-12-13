@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Behavioural test for configs/claude/scripts/sync-skills.sh, the /sync-skills script.
+# Behavioural test for configs/claude/scripts/sync-claude.sh, the /sync-claude script.
 #
 # Runs the script as a machine would: installed in a throwaway ~/.claude, against a
 # bare clone of this repo standing in for GitHub (its path holds the repo slug, so
@@ -19,7 +19,7 @@
 #      fast-forwards to origin/main (a dirty one is left alone).
 #   6. Push path: merges into ~/.claude, passes the checks, pushes its branch,
 #      then stops at the PR (exit 1).
-#   7. The repo holds a newer sync-skills.sh: the running copy pulls it and
+#   7. The repo holds a newer sync-claude.sh: the running copy pulls it and
 #      restarts on it.
 #   8. The CI gate, with a fake gh past the PR: it merges when the ci workflow
 #      passed even though another check (the smoke test) failed, and names that
@@ -28,6 +28,9 @@
 #  10. Hooks: a real sync registers every hooks/* asset in settings.json, once,
 #      keeping the file's other settings; a dry run registers nothing; a
 #      settings.json that will not parse is a note, not a failed sync.
+#  11. The rename from sync-skills: a base recorded under the old ref is used
+#      and moved to the new one (not in a dry run), and the old command and
+#      script are removed from ~/.claude, with a copy kept.
 
 set -uo pipefail
 
@@ -85,6 +88,7 @@ fresh_home() {
   git -C "${WORK}/repo" archive "${B}" configs/claude | tar -x -C "${WORK}/home"
   mv "${WORK}/home/configs/claude" "${WORK}/home/.claude"
   rm -rf "${WORK}/home/configs"
+  git -C "${WORK}/repo" update-ref -d refs/sync-claude/base 2>/dev/null || true
   git -C "${WORK}/repo" update-ref -d refs/sync-skills/base 2>/dev/null || true
 }
 skill() { echo "${WORK}/home/.claude/skills/design-system/SKILL.md"; }
@@ -102,13 +106,13 @@ local_edits() {
 }
 run() {
   HOME="${WORK}/home" XDG_STATE_HOME="${WORK}/state" CODESPACES_SETUP_DIR="${WORK}/repo" \
-    "${WORK}/home/.claude/scripts/sync-skills.sh" "$@" >"${WORK}/out" 2>&1
+    "${WORK}/home/.claude/scripts/sync-claude.sh" "$@" >"${WORK}/out" 2>&1
   echo $? >"${WORK}/rc"
 }
 rc_is() { [[ "$(cat "${WORK}/rc")" == "$1" ]]; }
 out_has() { grep -qE "$1" "${WORK}/out"; }
 head_is_origin() { [[ "$(git -C "${WORK}/repo" rev-parse HEAD)" == "$(git -C "${WORK}/repo" rev-parse origin/main)" ]]; }
-base_is_origin() { [[ "$(git -C "${WORK}/repo" rev-parse refs/sync-skills/base)" == "$(git -C "${WORK}/repo" rev-parse origin/main)" ]]; }
+base_is_origin() { [[ "$(git -C "${WORK}/repo" rev-parse refs/sync-claude/base)" == "$(git -C "${WORK}/repo" rev-parse origin/main)" ]]; }
 
 echo "1. no recorded base"
 fresh_home
@@ -136,7 +140,7 @@ run --base "${B}"
 check "stops with exit 2" rc_is 2
 check "reports the conflict" out_has "^  conflict .*SKILL.md"
 check "leaves ~/.claude unchanged" cmp -s "${WORK}/before" "$(skill)"
-check "saves the attempt with conflict markers" grep -rq "^<<<<<<< this machine" "${WORK}/state/sync-skills/conflicts"
+check "saves the attempt with conflict markers" grep -rq "^<<<<<<< this machine" "${WORK}/state/sync-claude/conflicts"
 
 echo "4. only the repo changed"
 fresh_home
@@ -144,7 +148,7 @@ run --base "${B}"
 check "exit 0" rc_is 0
 check "the repo's edit is pulled" grep -q "Repo-side line at the end." "$(skill)"
 check "the repo's new file is pulled" test -f "${WORK}/home/.claude/skills/design-system/references/new-in-repo.md"
-check "the old copy is backed up" bash -c "ls '${WORK}'/state/sync-skills/backups/*/skills/design-system/SKILL.md >/dev/null"
+check "the old copy is backed up" bash -c "ls '${WORK}'/state/sync-claude/backups/*/skills/design-system/SKILL.md >/dev/null"
 check "the base moves to origin/main" base_is_origin
 check "no worktree was made" test "$(git -C "${WORK}/repo" worktree list | wc -l)" -eq 1
 check "the checkout fast-forwards to origin/main" head_is_origin
@@ -168,12 +172,12 @@ run --base "${B}"
 check "the repo's change is merged into ~/.claude" grep -q "Repo-side line at the end." "$(skill)"
 check "the local change survives the merge" grep -q "Local line near the top." "$(skill)"
 check "every skill check ran" out_has "check: python3 tests/issue-labels"
-check "the branch reached origin" bash -c "git -C '${ORIGIN}' branch --list 'sync-skills-*' | grep -q sync"
+check "the branch reached origin" bash -c "git -C '${ORIGIN}' branch --list 'sync-claude-*' | grep -q sync"
 check "stops at the PR with exit 1" rc_is 1
 
-echo "7. a newer sync-skills.sh in the repo"
+echo "7. a newer sync-claude.sh in the repo"
 git -C "${WORK}/other" pull -q
-python3 - "${WORK}/other/configs/claude/scripts/sync-skills.sh" <<'EOF'
+python3 - "${WORK}/other/configs/claude/scripts/sync-claude.sh" <<'EOF'
 import pathlib, sys
 p = pathlib.Path(sys.argv[1])
 p.write_text(p.read_text().replace("set -euo pipefail\n", "set -euo pipefail\n# newer copy\n", 1))
@@ -183,8 +187,8 @@ git -C "${WORK}/other" push -q origin HEAD:main
 fresh_home
 run --base "${B}"
 check "exit 0" rc_is 0
-check "the newer script is pulled" grep -q "^# newer copy" "${WORK}/home/.claude/scripts/sync-skills.sh"
-check "it stays executable" test -x "${WORK}/home/.claude/scripts/sync-skills.sh"
+check "the newer script is pulled" grep -q "^# newer copy" "${WORK}/home/.claude/scripts/sync-claude.sh"
+check "it stays executable" test -x "${WORK}/home/.claude/scripts/sync-claude.sh"
 check "the run restarts on it" out_has "restarting on it"
 check "the restarted run finishes in sync" out_has "already in sync"
 
@@ -230,7 +234,7 @@ chmod +x "${WORK}/fakebin/gh"
 run_fake_gh() {
   rm -f "${WORK}/merged" "${WORK}/gh.log"
   PATH="${WORK}/fakebin:${PATH}" FAKE_GH_LOG="${WORK}/gh.log" FAKE_GH_MERGED="${WORK}/merged" \
-    FAKE_CI_CONCLUSION="$1" SYNC_SKILLS_POLL=0 run --base "${B}"
+    FAKE_CI_CONCLUSION="$1" SYNC_CLAUDE_POLL=0 run --base "${B}"
 }
 fresh_home
 local_edits
@@ -282,12 +286,34 @@ check "a broken settings.json: still exit 0" rc_is 0
 check "and a note says the hook could not register" out_has "note: hooks/block-fable.py could not register"
 check "the broken file is left as it was" grep -q "not json" "${WORK}/home/.claude/settings.json"
 
+echo "11. the rename from sync-skills"
+has_ref() { git -C "${WORK}/repo" rev-parse -q --verify "$1" >/dev/null; }
+fresh_home
+git -C "${WORK}/repo" reset -q --hard "${B}"
+git -C "${WORK}/repo" update-ref refs/sync-skills/base "${B}"
+echo "old command" >"${WORK}/home/.claude/commands/sync-skills.md"
+echo "old script" >"${WORK}/home/.claude/scripts/sync-skills.sh"
+run --dry-run
+check "a dry run reads the old ref: exit 0" rc_is 0
+check "and plans against it (no conflicts)" bash -c "! grep -q '^  conflict' '${WORK}/out'"
+check "a dry run leaves the old ref" has_ref refs/sync-skills/base
+check "and writes no new one" bash -c "! git -C '${WORK}/repo' rev-parse -q --verify refs/sync-claude/base >/dev/null"
+check "and keeps the old files" test -f "${WORK}/home/.claude/scripts/sync-skills.sh"
+run
+check "a real run: exit 0" rc_is 0
+check "it says it moved the base" out_has "base moved from refs/sync-skills/base to refs/sync-claude/base"
+check "the old ref is gone" bash -c "! git -C '${WORK}/repo' rev-parse -q --verify refs/sync-skills/base >/dev/null"
+check "the new ref is at origin/main" base_is_origin
+check "the old command is removed" test ! -e "${WORK}/home/.claude/commands/sync-skills.md"
+check "the old script is removed" test ! -e "${WORK}/home/.claude/scripts/sync-skills.sh"
+check "a copy of each is kept" bash -c "ls '${WORK}'/state/sync-claude/backups/*-renamed/scripts/sync-skills.sh >/dev/null"
+
 for wt in $(git -C "${WORK}/repo" worktree list --porcelain | awk '/^worktree /{print $2}' | tail -n +2); do
   git -C "${WORK}/repo" worktree remove --force "${wt}"
 done
 
 if [[ "${fail}" -ne 0 ]]; then
-  echo "sync-skills: FAILED"
+  echo "sync-claude: FAILED"
   exit 1
 fi
-echo "sync-skills: all checks passed"
+echo "sync-claude: all checks passed"

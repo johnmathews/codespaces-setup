@@ -31,5 +31,5 @@ it works in CI and for any contributor, with or without this skill.
 
 The skill itself is versioned in the codespaces-setup repo (`configs/claude/skills/design-system/`)
 and deployed to `~/.claude/skills/` by `scripts/17-claude-skills.sh`. Edit it in either place and
-run `/sync-skills`, which compares both three ways and opens the PR. A change to one of its scripts bumps that script's `SCRIPT_VERSION`
+run `/sync-claude`, which compares both three ways and opens the PR. A change to one of its scripts bumps that script's `SCRIPT_VERSION`
 (`ci/lint-skill-versions.sh` fails it otherwise), which is what lets the copies notice. A line in the global `~/.claude/CLAUDE.md` makes every session reach for it on UI work.

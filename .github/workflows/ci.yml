@@ -42,7 +42,7 @@ name: ci
 
 #
 # The rule for this workflow: its result must not depend on a service outside
-# GitHub being up. It is the gate (/sync-skills merges on it), so a red here has
+# GitHub being up. It is the gate (/sync-claude merges on it), so a red here has
 # to mean a defect in this repo, never a slow CDN. Tools come from GitHub
 # release assets; the one Python package (fontTools) is cached and falls back
 # to the cache when PyPI is unreachable. The container smoke test installs the
@@ -84,7 +84,7 @@ jobs:
           shellcheck setup.sh deploy-engineering-team-skill.sh scripts/*.sh ci/*.sh \
             bin/setup-status bin/codespaces-update .devcontainer/post-create.sh \
             tests/setup-resilience/run.sh tests/claude-config-dir/run.sh \
-            configs/claude/scripts/sync-skills.sh tests/sync-skills/run.sh
+            configs/claude/scripts/sync-claude.sh tests/sync-claude/run.sh
 
       - name: shfmt
         # Pinned to match the local shfmt convention; bump in lockstep with docs.
@@ -101,7 +101,7 @@ jobs:
           shfmt --version
           # Keep these flags in sync with docs/development.md and the local
           # convention: 2-space indent, indent switch cases, keep alignment.
-          shfmt -i 2 -ci -kp -d setup.sh deploy-engineering-team-skill.sh scripts ci bin .devcontainer configs/claude/scripts tests/sync-skills
+          shfmt -i 2 -ci -kp -d setup.sh deploy-engineering-team-skill.sh scripts ci bin .devcontainer configs/claude/scripts tests/sync-claude
 
       - name: steps-array wiring
         run: bash ci/lint-steps.sh
@@ -185,7 +185,7 @@ jobs:
         # Builds its own two-glyph font, so no font file lives in the repo.
         # When PyPI can't be reached, the second try resolves from the cache
         # alone. A real test failure fails both tries. brotli too: it is the
-        # set the sync-skills test's own check asks for, so one cached set
+        # set the sync-claude test's own check asks for, so one cached set
         # serves both.
         env:
           WORDMARK: configs/claude/skills/design-system/scripts/wordmark.py
@@ -259,8 +259,8 @@ jobs:
         # a throwaway HOME and asserts the merge, the links and idempotence.
         run: bash tests/claude-config-dir/run.sh
 
-      - name: sync-skills test
-        # The /sync-skills script, run as a machine would, against a bare clone
+      - name: sync-claude test
+        # The /sync-claude script, run as a machine would, against a bare clone
         # standing in for GitHub: the three-way plan, a conflict, a pull, the
         # push path up to the PR, a restart on a newer copy of itself, and (with
         # a fake gh) the merge gate that waits on this workflow alone. Runs
@@ -268,4 +268,4 @@ jobs:
         # has to report itself signed in.
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash tests/sync-skills/run.sh
+        run: bash tests/sync-claude/run.sh
