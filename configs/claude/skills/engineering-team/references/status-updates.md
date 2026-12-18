@@ -99,13 +99,14 @@ since the last one. Nothing is said twice: the merge is one line in
 **Done:**
 1. W1: login no longer times out.
 2. W2: billing totals match the invoices.
-3. W1 and W2 merged to main by pull request. W1 is live on staging.
+3. W1 and W2 merged to main by pull request.
+   1. W1 is live on staging.
 4. Also: fixed a flaky export test that kept failing the automated checks (CI).
 
 **Doing:**
 1. W2: deploying to staging, about 5 minutes.
-2. W3: CI is running on it, usually about 8 minutes. Staging picks it up
-   about 5 minutes after it merges.
+2. W3: CI is running on it, usually about 8 minutes.
+   1. Staging picks it up about 5 minutes after it merges.
 3. W4: two agents are writing tests for the export feature, back in about 5 minutes.
 
 **Need to do:**
@@ -118,10 +119,16 @@ since the last one. Nothing is said twice: the merge is one line in
    1. Production: a manual release, once all seven are merged.
    2. The invoice export is slow on large accounts; found while testing W4.
 
-**Status:** Waiting on you. Implementing W4 of 7 (Phase 3 of 4); one question
-holds up W5. Done around 15:30 CET if you answer by 14:45.
+**Status:**
+1. Waiting on you: one question holds up W5.
+2. Implementing W4 of 7 (Phase 3 of 4).
+3. Done around 15:30 CET if you answer by 14:45.
 
-**Goal:** Make the billing pages fast and correct again.
+**Goal:**
+1. Make the billing pages fast and correct again:
+   1. login that doesn't time out
+   2. billing totals that match the invoices
+   3. an export that finishes in seconds
 
 **Session:**
 1. Fine to continue here.
@@ -129,12 +136,16 @@ holds up W5. Done around 15:30 CET if you answer by 14:45.
    learned there.
 3. About 90k tokens so far.
 
-**Heads-up:** Once W3 merges, production needs two new settings before the
-next deploy, or the app won't start.
+**Heads-up:**
+1. Once W3 merges, production needs two new settings before the next deploy.
+2. Without them, the app won't start.
 
-**Needs from you:** Choose the cache size: 1 GB (faster pages, about €20 a
-month more) or 256 MB (cheaper). W5 is paused until you answer. With no
-answer, we finish the other units and leave W5 for last.
+**Needs from you:**
+1. Choose the cache size:
+   1. 1 GB: faster pages, about €20 a month more.
+   2. 256 MB: cheaper.
+   3. W5 is paused until you answer.
+   4. With no answer, we finish the other units and leave W5 for last.
 ```
 
 ### 3.1 Rules for each section
@@ -197,7 +208,8 @@ answer, we finish the other units and leave W5 for last.
     of this task, and environments past how far done goes (`shipping.md` §3).
     They never hold up `Done`. An environment past that point that the
     change has already reached goes in "Done" like any other step.
-- **Status** — three parts, in this order:
+- **Status** — three points, in this order, each with a sub-list when it
+  names several things:
   1. **The state**: the first matching word from this list, then the reason,
      with a number in it.
      1. `Done`: every DoD item is in "Done". Leave out the stage and the
@@ -240,16 +252,19 @@ answer, we finish the other units and leave W5 for last.
   | Checking it live | looking at the running result, locally or deployed |
   | Wrapping up | journal, docs, removing the worktree (Phase 4) |
   | Handing over | saving state and writing the prompt for a new session |
-- **Goal** — one sentence: the feature being shipped or the problem being
-  solved, in words the user would use. A user switching between sessions reads
+- **Goal** — one sentence, as point 1: the feature being shipped or the
+  problem being solved, in words the user would use. When it names several
+  things, such as ten pieces of feedback, they are a lettered sub-list under
+  point 1, one each. A user switching between sessions reads
   it to recall which one this is, so it is the same sentence every time. In a
   run it is `goal:` in `run.yaml` (`SKILL.md` §"The run directory"); with none
   yet, write one from the user's request, show it, and save it. Outside a run,
   write it from the request.
   - The first time it is written from the request, add "(from your request;
-    correct me if it's wrong)". That note covers the DoD items above it too.
+    correct me if it's wrong)" as its own point. That note covers the DoD
+    items above it too.
   - When the DoD has changed since the last sitrep, add what changed and when
-    on the next line: "DoD changed 14:10: W7 dropped, as you asked."
+    as its own point: "DoD changed 14:10: W7 dropped, as you asked."
 - **Session** — a numbered list, one point each: the decision (continue here,
   or move to a new session and when), the reason, what happens at the break
   point when there is one, and the size last. §4 decides which and says what
@@ -260,7 +275,7 @@ answer, we finish the other units and leave W5 for last.
   deploy needs, or a unit that turned out bigger than planned. Keeping it out
   of "Needs from you" keeps the asks real.
 - **Needs from you** — with no asks, write "Nothing." Make each ask
-  answerable in a single reply, and for each say:
+  answerable in a single reply. Each ask is a point, and its sub-list says:
   - what is paused until it is answered
   - what each choice changes
   - what happens if the user doesn't answer
@@ -278,11 +293,23 @@ A sitrep is in the **Briefing register** (`voice-registers.md` §3):
 Leave out file paths, commit hashes and tool names unless the user needs them
 to act.
 
-**Lists:** every section with more than one item is a numbered list, starting
-at 1 in each section, so the user can point at any line by section and number
-("Need to do 3", "Needs from you 2"). Nested items, such as the optional
-follow-ups, are numbered too. A section with one item is a plain line after
-its heading, with no number.
+**Lists:** every section is a numbered list of points, so the user can point
+at any line by section and number ("Need to do 3", "Goal 1c"). This holds for
+every section, Goal and Status included.
+
+1. **A point is one statement**: one fact, item, decision or ask. A second
+   sentence becomes its own point or a sub-item.
+2. **A point that lists several things** puts them in a lettered sub-list under
+   it, one thing each. Examples are the pieces of feedback a goal names, the
+   choices in an ask, or a unit's follow-on detail ("Staging picks it up once
+   it merges").
+3. **Numbering restarts** at 1 in each section and at a in each sub-list.
+4. **A section with one point and no sub-list** is a plain line after its
+   heading, with no number.
+5. **In markdown, write a sub-list as a nested numbered list** (`1.`, `2.`,
+   indented under its point). Claude Code's terminal draws a second-level
+   numbered list as a, b, c. Never type the letters yourself: markdown has no
+   lettered list, so lines starting `a.`, `b.` are joined into one line.
 
 Use no emoji or colour: the section an item sits in already says whether it is
 done. The one mark is ❌, for a blocked or failed item in "Need to do", so it
