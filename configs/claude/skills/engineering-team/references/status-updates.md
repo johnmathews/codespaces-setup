@@ -59,7 +59,9 @@ A pulse reports outcomes and waits. It never narrates tool calls ("Now reading
 - **The overlap test in §4 turns to "move".** Say so in the next update without
   waiting to be asked.
 - **The session ends.** The final summary takes the sitrep shape, and the
-  session verdict from `SKILL.md` §"Closing a run" is its last line.
+  session verdict from `SKILL.md` §"Closing a run" ends its "Session" section.
+  "Needs from you" stays last, so whatever keeps the session open is the
+  last thing the user reads.
 
 **Don't repeat a full screen.** If a sitrep went out less than about ten minutes
 ago and nothing in it has changed, answer the question in a line or two and add
@@ -77,10 +79,11 @@ time:
 
 1. **Goal**: what this session is for, in one sentence.
 2. **Status**: whether the work is on track, where it is, and when it will finish.
-3. **Needs from you**: the only section the user acts on, so it sits near the top.
-4. **Heads-up**: only when needed.
-5. **Done**, **Doing**, **Need to do**: the progress, in the order it happens.
-6. **Session**: continue here, or move to a new session.
+3. **Done**, **Doing**, **Need to do**: the progress, in the order it happens.
+4. **Session**: continue here, or move to a new session.
+5. **Heads-up**: only when needed.
+6. **Needs from you**: the only section the user acts on, so it is always last,
+   where the reply ends and the user's eye stops.
 
 Every section except "Heads-up" appears every time. A section with nothing to
 report says "Nothing."
@@ -97,14 +100,6 @@ since the last one. Nothing is said twice: the merge is one line in
 
 **Status:** Waiting on you. Implementing W4 of 7 (Phase 3 of 4); one question
 holds up W5. Done around 15:30 CET if you answer by 14:45.
-
-**Needs from you:**
-1. Choose the cache size: 1 GB (faster pages, about €20 a month more) or
-   256 MB (cheaper). W5 is paused until you answer. With no answer, we
-   finish the other units and leave W5 for last.
-
-**Heads-up:** Once W3 merges, production needs two new settings before the
-next deploy, or the app won't start.
 
 **Done:**
 - W1: login no longer times out.
@@ -129,6 +124,14 @@ next deploy, or the app won't start.
 
 **Session:** Fine to continue here. W5 to W7 are in the same billing code as
 W1 to W4, and lean on what we learned there. About 90k tokens so far.
+
+**Heads-up:** Once W3 merges, production needs two new settings before the
+next deploy, or the app won't start.
+
+**Needs from you:**
+1. Choose the cache size: 1 GB (faster pages, about €20 a month more) or
+   256 MB (cheaper). W5 is paused until you answer. With no answer, we
+   finish the other units and leave W5 for last.
 ```
 
 ### 3.1 Rules for each section
@@ -186,15 +189,6 @@ W1 to W4, and lean on what we learned there. About 90k tokens so far.
   | Checking it live | looking at the running result, locally or deployed |
   | Wrapping up | journal, docs, removing the worktree (Phase 4) |
   | Handing over | saving state and writing the prompt for a new session |
-- **Needs from you** — with no asks, write "Nothing." Number the asks, make
-  each one answerable in a single reply, and for each say:
-  - what is paused until it is answered
-  - what each choice changes
-  - what happens if the user doesn't answer
-- **Heads-up** (only when needed) — a risk or consequence the user should know
-  about but doesn't have to act on now. For example, a merge that changes what a
-  deploy needs, or a unit that turned out bigger than planned. Keeping it out
-  of "Needs from you" keeps the asks real.
 - **The items in Done, Doing and Need to do** come from three sources:
   - **The DoD**: the entries of `done_when:` in `run.yaml`, which separates
     them with `;`. Each is an end state the user could check. Outside a run,
@@ -254,7 +248,16 @@ W1 to W4, and lean on what we learned there. About 90k tokens so far.
     They never hold up `Done`. An environment past that point that the
     change has already reached goes in "Done" like any other step.
 - **Session** — continue here, or move to a new session and when. §4 decides
-  which.
+  which. In the final summary it ends with the session verdict (§2.2).
+- **Heads-up** (only when needed) — a risk or consequence the user should know
+  about but doesn't have to act on now. For example, a merge that changes what a
+  deploy needs, or a unit that turned out bigger than planned. Keeping it out
+  of "Needs from you" keeps the asks real.
+- **Needs from you** — with no asks, write "Nothing." Number the asks, make
+  each one answerable in a single reply, and for each say:
+  - what is paused until it is answered
+  - what each choice changes
+  - what happens if the user doesn't answer
 
 ### 3.2 Language
 

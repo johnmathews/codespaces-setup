@@ -1,6 +1,6 @@
 ---
 name: sitrep
-description: Give a situation report on this session's work in a fixed shape — a one-sentence goal, a status line (on track or not, the stage, when it will finish), what's needed from the user, then Done, Doing and Need to do (each item of the definition of done, each unit, and each shipping step — pushed, merged, live in each environment — in exactly one of them), and whether to continue in a new session. Use when the user types /sitrep, or asks for a status update in any wording — "how is it going", "do you need anything from me", "what have we done and what's left", "is it done yet", "is it merged", "is it deployed", "when will it be finished", "do we need a new session", "where are we", "give me an update".
+description: Give a situation report on this session's work in a fixed shape — a one-sentence goal, a status line (on track or not, the stage, when it will finish), Done, Doing and Need to do (each item of the definition of done, each unit, and each shipping step — pushed, merged, live in each environment — in exactly one of them), whether to continue in a new session, then any heads-up and, always last, what's needed from the user. Use when the user types /sitrep, or asks for a status update in any wording — "how is it going", "do you need anything from me", "what have we done and what's left", "is it done yet", "is it merged", "is it deployed", "when will it be finished", "do we need a new session", "where are we", "give me an update".
 ---
 
 # Sitrep
