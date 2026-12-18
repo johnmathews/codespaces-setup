@@ -102,25 +102,26 @@ since the last one. Nothing is said twice: the merge is one line in
 holds up W5. Done around 15:30 CET if you answer by 14:45.
 
 **Done:**
-- W1: login no longer times out.
-- W2: billing totals match the invoices.
-- W1 and W2 merged to main by pull request. W1 is live on staging.
-- Also: fixed a flaky export test that kept failing the automated checks (CI).
+1. W1: login no longer times out.
+2. W2: billing totals match the invoices.
+3. W1 and W2 merged to main by pull request. W1 is live on staging.
+4. Also: fixed a flaky export test that kept failing the automated checks (CI).
 
 **Doing:**
-- W2: deploying to staging, about 5 minutes.
-- W3: CI is running on it, usually about 8 minutes. Staging picks it up
-  about 5 minutes after it merges.
-- W4: two agents are writing tests for the export feature, back in about 5 minutes.
+1. W2: deploying to staging, about 5 minutes.
+2. W3: CI is running on it, usually about 8 minutes. Staging picks it up
+   about 5 minutes after it merges.
+3. W4: two agents are writing tests for the export feature, back in about 5 minutes.
 
 **Need to do:**
-- W6: the deploy guide covers the new settings.
-- W5: set the cache size, once you answer.
-- W7: remove the old export code.
-- All seven fixes merged to main with CI green (2 of 7 so far).
-- Wrap-up: journal entry, tidy-up.
-- Optional follow-ups:
-  - Production: a manual release, once all seven are merged.
+1. W6: the deploy guide covers the new settings.
+2. W5: set the cache size, once you answer.
+3. W7: remove the old export code.
+4. All seven fixes merged to main with CI green (2 of 7 so far).
+5. Wrap-up: journal entry, tidy-up.
+6. Optional follow-ups:
+   1. Production: a manual release, once all seven are merged.
+   2. The invoice export is slow on large accounts; found while testing W4.
 
 **Session:** Fine to continue here. W5 to W7 are in the same billing code as
 W1 to W4, and lean on what we learned there. About 90k tokens so far.
@@ -128,10 +129,9 @@ W1 to W4, and lean on what we learned there. About 90k tokens so far.
 **Heads-up:** Once W3 merges, production needs two new settings before the
 next deploy, or the app won't start.
 
-**Needs from you:**
-1. Choose the cache size: 1 GB (faster pages, about €20 a month more) or
-   256 MB (cheaper). W5 is paused until you answer. With no answer, we
-   finish the other units and leave W5 for last.
+**Needs from you:** Choose the cache size: 1 GB (faster pages, about €20 a
+month more) or 256 MB (cheaper). W5 is paused until you answer. With no
+answer, we finish the other units and leave W5 for last.
 ```
 
 ### 3.1 Rules for each section
@@ -253,8 +253,8 @@ next deploy, or the app won't start.
   about but doesn't have to act on now. For example, a merge that changes what a
   deploy needs, or a unit that turned out bigger than planned. Keeping it out
   of "Needs from you" keeps the asks real.
-- **Needs from you** — with no asks, write "Nothing." Number the asks, make
-  each one answerable in a single reply, and for each say:
+- **Needs from you** — with no asks, write "Nothing." Make each ask
+  answerable in a single reply, and for each say:
   - what is paused until it is answered
   - what each choice changes
   - what happens if the user doesn't answer
@@ -270,8 +270,13 @@ A sitrep is in the **Briefing register** (`voice-registers.md` §3):
 - one screen
 
 Leave out file paths, commit hashes and tool names unless the user needs them
-to act. The progress items are bullets. The asks are numbered, because the
-user answers them by number.
+to act.
+
+**Lists:** every section with more than one item is a numbered list, starting
+at 1 in each section, so the user can point at any line by section and number
+("Need to do 3", "Needs from you 2"). Nested items, such as the optional
+follow-ups, are numbered too. A section with one item is a plain line after
+its heading, with no number.
 
 Use no emoji or colour: the section an item sits in already says whether it is
 done. The one mark is ❌, for a blocked or failed item in "Need to do", so it
