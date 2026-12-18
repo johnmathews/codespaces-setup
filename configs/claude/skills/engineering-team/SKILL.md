@@ -451,9 +451,11 @@ be, so the artifact reads as a finished deliverable rather than an
 interrupted run. Offer the next phase; do not start it unbidden.
 
 **End with the session verdict: can this session be closed, or not?** Say
-it explicitly, as the last line, once the work and the housekeeping above
-are done. "This session can be closed" means the four steps are done, no
-question is outstanding, and nothing is left running or half-applied. If
+it explicitly, once the work and the housekeeping above are done, as the
+end of the final sitrep's "Session" section. Only "Heads-up" and "Needs
+from you" come after it (`references/status-updates.md` §2.2). "This
+session can be closed" means the four steps are done, no question is
+outstanding, and nothing is left running or half-applied. If
 it cannot be closed, say so and name the one thing blocking it and what
 would clear it — an unanswered question, an unmerged lane, a worktree
 holding commits, a red check, a background process still writing. The
@@ -587,7 +589,7 @@ Load these on demand when their topic becomes relevant:
 - `references/discussion.md` — Discussion workflow details.
 - `references/status-updates.md` — **keeping the user informed**: the
   one-line pulse, the situation report's fixed shape (goal, status,
-  needs from you, heads-up, done, doing, need to do, session), when each is
+  done, doing, need to do, session, heads-up, needs from you), when each is
   sent, and when to recommend continuing in a new session.
 - `references/shipping.md` — **how a change reaches each environment** in
   this project: the `## Shipping` section a project keeps in `CLAUDE.md`
