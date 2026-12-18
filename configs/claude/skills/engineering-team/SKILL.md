@@ -170,7 +170,7 @@ a claim with no check behind it — applied to the skill's own bookkeeping.
 run: manual-20260610T142500Z
 phase: 3                  # 1 | 2 | 3 | 4 | complete
 scope: full               # evaluate | plan | full  (from the user's verb; set once, in Phase 1)
-goal: "Make the billing pages fast and correct again."   # one sentence; every sitrep opens with it
+goal: "Make the billing pages fast and correct again."   # one sentence; every sitrep states it
 done_when: "All plan units merged to main with CI green; docs updated"   # the definition of done: plain-words items, split by ;
 tracking_issue: "ENG-212"  # optional: the issue that tracks this run's work (the issues skill, references/issues.md §10)
 units:                    # mirrors the improvement plan's frontmatter; absent until Phase 2
@@ -192,7 +192,7 @@ Five rules, and they are what make it worth having:
    be left unaccounted for.
 3. **`goal:` and `done_when:` say what the run is for.** `goal:` is one
    sentence: the feature being shipped or the problem being solved, in the
-   user's words. Every sitrep opens with it, and the user may be running
+   user's words. Every sitrep states it, and the user may be running
    several sessions at once, so this line is how they tell them apart.
    `done_when:` is the definition of done: one line of plain-words items
    separated by `;`, each an end state a user could check. The sitrep tracks
@@ -588,8 +588,8 @@ Load these on demand when their topic becomes relevant:
   lanes.
 - `references/discussion.md` — Discussion workflow details.
 - `references/status-updates.md` — **keeping the user informed**: the
-  one-line pulse, the situation report's fixed shape (goal, status,
-  done, doing, need to do, session, heads-up, needs from you), when each is
+  one-line pulse, the situation report's fixed shape (done, doing,
+  need to do, status, goal, session, heads-up, needs from you), when each is
   sent, and when to recommend continuing in a new session.
 - `references/shipping.md` — **how a change reaches each environment** in
   this project: the `## Shipping` section a project keeps in `CLAUDE.md`

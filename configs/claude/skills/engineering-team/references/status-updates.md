@@ -77,9 +77,9 @@ running.
 Send the sections in this order, so the user's eye lands in the same place each
 time:
 
-1. **Goal**: what this session is for, in one sentence.
+1. **Done**, **Doing**, **Need to do**: the progress, in the order it happens.
 2. **Status**: whether the work is on track, where it is, and when it will finish.
-3. **Done**, **Doing**, **Need to do**: the progress, in the order it happens.
+3. **Goal**: what this session is for, in one sentence.
 4. **Session**: continue here, or move to a new session.
 5. **Heads-up**: only when needed.
 6. **Needs from you**: the only section the user acts on, so it is always last,
@@ -96,11 +96,6 @@ since the last one. Nothing is said twice: the merge is one line in
 "Done", not a DoD tick and a "Shipped" tick.
 
 ```markdown
-**Goal:** Make the billing pages fast and correct again.
-
-**Status:** Waiting on you. Implementing W4 of 7 (Phase 3 of 4); one question
-holds up W5. Done around 15:30 CET if you answer by 14:45.
-
 **Done:**
 1. W1: login no longer times out.
 2. W2: billing totals match the invoices.
@@ -123,8 +118,16 @@ holds up W5. Done around 15:30 CET if you answer by 14:45.
    1. Production: a manual release, once all seven are merged.
    2. The invoice export is slow on large accounts; found while testing W4.
 
-**Session:** Fine to continue here. W5 to W7 are in the same billing code as
-W1 to W4, and lean on what we learned there. About 90k tokens so far.
+**Status:** Waiting on you. Implementing W4 of 7 (Phase 3 of 4); one question
+holds up W5. Done around 15:30 CET if you answer by 14:45.
+
+**Goal:** Make the billing pages fast and correct again.
+
+**Session:**
+1. Fine to continue here.
+2. W5 to W7 are in the same billing code as W1 to W4, and lean on what we
+   learned there.
+3. About 90k tokens so far.
 
 **Heads-up:** Once W3 merges, production needs two new settings before the
 next deploy, or the app won't start.
@@ -136,59 +139,6 @@ answer, we finish the other units and leave W5 for last.
 
 ### 3.1 Rules for each section
 
-- **Goal** — one sentence: the feature being shipped or the problem being
-  solved, in words the user would use. A user switching between sessions reads
-  it to recall which one this is, so it is the same sentence every time. In a
-  run it is `goal:` in `run.yaml` (`SKILL.md` §"The run directory"); with none
-  yet, write one from the user's request, show it, and save it. Outside a run,
-  write it from the request.
-  - The first time it is written from the request, add "(from your request;
-    correct me if it's wrong)". That note covers the DoD items below it too.
-  - When the DoD has changed since the last sitrep, add what changed and when
-    on the next line: "DoD changed 14:10: W7 dropped, as you asked."
-- **Status** — three parts, in this order:
-  1. **The state**: the first matching word from this list, then the reason,
-     with a number in it.
-     1. `Done`: every DoD item is in "Done". Leave out the stage and the
-        finish time; say in a few words what is now true.
-     2. `Blocked`: something other than the user is stopping all progress,
-        such as a red check or a missing credential.
-     3. `Waiting on you`: "Needs from you" has an item. Use this word even
-        while other work moves, and say what is still moving.
-     4. `Slipping`: the work is going slower, or growing bigger, than the
-        last estimate.
-     5. `On track`.
-  2. **The stage**: where the lead is right now, as a word or phrase from the
-     table below, with the detail. In an engineering-team run, add the phase
-     as "Phase N of 4". When several things run at once, name the lead's own
-     stage; the rest are under "Doing". When the work is paused on the user,
-     name the stage that's paused ("Implementing W5, paused").
-  3. **The finish time**: an estimate with its basis.
-     - Base it on the units left, how long the finished ones took, and waits
-       already measured on this run, such as CI's usual time.
-     - Give clock times in Amsterdam time, unless the user asks for another
-       zone. §3.4 has the commands.
-     - With no basis yet, for example before the first unit has finished,
-       write "Can't estimate yet; will know after W1, in about 10 minutes."
-     - Round. "About", "around" and a range are honest. A precise time with
-       no measurement behind it is a claim stronger than its check
-       (`general-guidelines.md` rule 2).
-     - If a move to a new session is planned, include it in the estimate.
-
-  | Stage | Means |
-  | --- | --- |
-  | Clarifying | asking the questions before work starts |
-  | Evaluating | reading and assessing the project (Phase 1) |
-  | Planning | turning findings into work units (Phase 2) |
-  | Implementing | writing the change for a unit |
-  | Testing | running the suite, or writing tests |
-  | Reviewing | checking a finished unit before calling it done |
-  | Waiting on CI | the change is pushed and the checks are running |
-  | Merging | the checks passed and the change is going in |
-  | Deploying | the merged change is going out |
-  | Checking it live | looking at the running result, locally or deployed |
-  | Wrapping up | journal, docs, removing the worktree (Phase 4) |
-  | Handing over | saving state and writing the prompt for a new session |
 - **The items in Done, Doing and Need to do** come from three sources:
   - **The DoD**: the entries of `done_when:` in `run.yaml`, which separates
     them with `;`. Each is an end state the user could check. Outside a run,
@@ -247,8 +197,64 @@ answer, we finish the other units and leave W5 for last.
     of this task, and environments past how far done goes (`shipping.md` §3).
     They never hold up `Done`. An environment past that point that the
     change has already reached goes in "Done" like any other step.
-- **Session** — continue here, or move to a new session and when. §4 decides
-  which. In the final summary it ends with the session verdict (§2.2).
+- **Status** — three parts, in this order:
+  1. **The state**: the first matching word from this list, then the reason,
+     with a number in it.
+     1. `Done`: every DoD item is in "Done". Leave out the stage and the
+        finish time; say in a few words what is now true.
+     2. `Blocked`: something other than the user is stopping all progress,
+        such as a red check or a missing credential.
+     3. `Waiting on you`: "Needs from you" has an item. Use this word even
+        while other work moves, and say what is still moving.
+     4. `Slipping`: the work is going slower, or growing bigger, than the
+        last estimate.
+     5. `On track`.
+  2. **The stage**: where the lead is right now, as a word or phrase from the
+     table below, with the detail. In an engineering-team run, add the phase
+     as "Phase N of 4". When several things run at once, name the lead's own
+     stage; the rest are under "Doing". When the work is paused on the user,
+     name the stage that's paused ("Implementing W5, paused").
+  3. **The finish time**: an estimate with its basis.
+     - Base it on the units left, how long the finished ones took, and waits
+       already measured on this run, such as CI's usual time.
+     - Give clock times in Amsterdam time, unless the user asks for another
+       zone. §3.4 has the commands.
+     - With no basis yet, for example before the first unit has finished,
+       write "Can't estimate yet; will know after W1, in about 10 minutes."
+     - Round. "About", "around" and a range are honest. A precise time with
+       no measurement behind it is a claim stronger than its check
+       (`general-guidelines.md` rule 2).
+     - If a move to a new session is planned, include it in the estimate.
+
+  | Stage | Means |
+  | --- | --- |
+  | Clarifying | asking the questions before work starts |
+  | Evaluating | reading and assessing the project (Phase 1) |
+  | Planning | turning findings into work units (Phase 2) |
+  | Implementing | writing the change for a unit |
+  | Testing | running the suite, or writing tests |
+  | Reviewing | checking a finished unit before calling it done |
+  | Waiting on CI | the change is pushed and the checks are running |
+  | Merging | the checks passed and the change is going in |
+  | Deploying | the merged change is going out |
+  | Checking it live | looking at the running result, locally or deployed |
+  | Wrapping up | journal, docs, removing the worktree (Phase 4) |
+  | Handing over | saving state and writing the prompt for a new session |
+- **Goal** — one sentence: the feature being shipped or the problem being
+  solved, in words the user would use. A user switching between sessions reads
+  it to recall which one this is, so it is the same sentence every time. In a
+  run it is `goal:` in `run.yaml` (`SKILL.md` §"The run directory"); with none
+  yet, write one from the user's request, show it, and save it. Outside a run,
+  write it from the request.
+  - The first time it is written from the request, add "(from your request;
+    correct me if it's wrong)". That note covers the DoD items above it too.
+  - When the DoD has changed since the last sitrep, add what changed and when
+    on the next line: "DoD changed 14:10: W7 dropped, as you asked."
+- **Session** — a numbered list, one point each: the decision (continue here,
+  or move to a new session and when), the reason, what happens at the break
+  point when there is one, and the size last. §4 decides which and says what
+  each point holds. In the final summary the session verdict (§2.2) is the
+  last point.
 - **Heads-up** (only when needed) — a risk or consequence the user should know
   about but doesn't have to act on now. For example, a merge that changes what a
   deploy needs, or a unit that turned out bigger than planned. Keeping it out
@@ -436,18 +442,23 @@ When the break point is now, prepare the hand-over in the same reply that
 recommends it. When it is later, say so, and prepare the hand-over when the
 break point arrives, without waiting to be asked.
 
-The Session line gives the decision, the main reason in one sentence (the
-overlap, or a warning sign from §4.3), and the size, or "size unknown":
+The Session section is a numbered list, one point each: the decision, the main
+reason (the overlap, or a warning sign from §4.3), what happens at the break
+point when there is one, and last the size, or "size unknown":
 
-> **Session:** Move to a new session once W3 merges, in about 15 minutes. This
-> session has been in the auth code; W4 and W5 are the reports queries and the
-> deploy guide, which need none of it. It also holds about 170k tokens of Phase
-> 1 survey reports. At that point we save the open question to the plan and
-> write the hand-over prompt for you.
+> **Session:**
+> 1. Move to a new session once W3 merges, in about 15 minutes.
+> 2. This session has been in the auth code. W4 and W5 are the reports queries
+>    and the deploy guide, which need none of it.
+> 3. At that point we save the open question to the plan and write the
+>    hand-over prompt for you.
+> 4. About 170k tokens so far, most of it Phase 1 survey reports.
 
-> **Session:** Fine to continue here. W4 is the next part of the same export
-> code, and it depends on the edge cases we found in W3, which aren't written
-> down anywhere else. About 120k tokens so far.
+> **Session:**
+> 1. Fine to continue here.
+> 2. W4 is the next part of the same export code, and it depends on the edge
+>    cases we found in W3, which aren't written down anywhere else.
+> 3. About 120k tokens so far.
 
 ## 5. Mistakes to avoid
 
