@@ -46,7 +46,7 @@ run directory" in `../SKILL.md`). Set `scope` now, while the user's request is
 in front of you: it is the only record of what they actually asked for, and
 Phase 4 reads it to decide whether it may merge anything. Write `goal:` and
 `done_when:` in the same write, for the same reason: the one-sentence goal every
-sitrep opens with, and the definition of done in one plain line (`../SKILL.md`
+sitrep states, and the definition of done in one plain line (`../SKILL.md`
 §"The run directory", rule 3).
 
 Also write `$RUN_DIR/request.md`: the date, the user's request **word for word**,

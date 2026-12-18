@@ -1,6 +1,6 @@
 ---
 name: sitrep
-description: Give a situation report on this session's work in a fixed shape — a one-sentence goal, a status line (on track or not, the stage, when it will finish), Done, Doing and Need to do (each item of the definition of done, each unit, and each shipping step — pushed, merged, live in each environment — in exactly one of them), whether to continue in a new session, then any heads-up and, always last, what's needed from the user. Use when the user types /sitrep, or asks for a status update in any wording — "how is it going", "do you need anything from me", "what have we done and what's left", "is it done yet", "is it merged", "is it deployed", "when will it be finished", "do we need a new session", "where are we", "give me an update".
+description: Give a situation report on this session's work in a fixed shape — Done, Doing and Need to do (each item of the definition of done, each unit, and each shipping step — pushed, merged, live in each environment — in exactly one of them), a status line (on track or not, the stage, when it will finish), the one-sentence goal, whether to continue in a new session, then any heads-up and, always last, what's needed from the user. Use when the user types /sitrep, or asks for a status update in any wording — "how is it going", "do you need anything from me", "what have we done and what's left", "is it done yet", "is it merged", "is it deployed", "when will it be finished", "do we need a new session", "where are we", "give me an update".
 ---
 
 # Sitrep
@@ -14,14 +14,14 @@ Report only. Don't start, stop or change any work to produce it. Two exceptions,
 state safe:
 
 - A decision, user preference or open question that exists only in this conversation gets written
-  down (the plan, in a run) while you build the report. That protects it whatever the Session line
+  down (the plan, in a run) while you build the report. That protects it whatever the Session section
   says.
 - When the report says to move to a new session, prepare the hand-over (Step 4).
 
 ## Step 1 — Load the shape
 
 Read `~/.claude/skills/engineering-team/references/status-updates.md`. §3 owns the sections, their
-order and the rule for each one. §4 owns the Session line. Follow them exactly; this skill does not
+order and the rule for each one. §4 owns the Session section. Follow them exactly; this skill does not
 restate them, so the two cannot drift.
 
 ## Step 2 — Read the state, never recall it
@@ -64,7 +64,7 @@ Outside an engineering-team run, nothing on disk holds the goal or the units. Th
 Send the sitrep exactly in the §3 shape: every section, in order, one screen, plain words. If the
 user asked a specific question, answer it in one line first.
 
-**If the Session line says to move now**, prepare the hand-over in the same reply by following §4.4
+**If the Session section says to move now**, prepare the hand-over in the same reply by following §4.4
 steps 2 to 5. That runs the `/prompt` procedure, which writes the prompt to a file and copies the
 new session's start command to the clipboard. After the sitrep, show `/prompt`'s Step 5 report without
 the full prompt block: the file path, the new session's name, its start command, the paste line, how
