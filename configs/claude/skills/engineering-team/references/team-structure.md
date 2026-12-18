@@ -280,8 +280,8 @@ conclusions, and summary points. The user refers to items by number, so every ac
 must be numbered. Internal implementation instructions (within this skill definition) are not affected —
 this rule applies only to what is shown to the user.
 
-A situation report follows the same rule: every section with more than one item is a numbered list, and a
-section with one item is a plain line (`status-updates.md` §3.2).
+A situation report follows the same rule: every section is a numbered list of points, one statement each, with
+a lettered sub-list for a point that lists several things (`status-updates.md` §3.2).
 
 The user speed-reads chat output like everything else, so `writing-style.md` §4, §5, §7 and §8 apply to it:
 lists over prose, plain literal words, a natural rhythm, and no contrast framing ("This is X, not Y").
