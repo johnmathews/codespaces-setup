@@ -1,0 +1,1648 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+"""pim — activate eligible Azure PIM roles from the command line.
+
+`pim list` shows what you are eligible for and the policy maximum for each;
+`pim status` shows what is active now; `pim up` (also installed as `pup`)
+activates the resource groups a repo names in its `.azure-pim.toml`; `pim down`
+ends an activation early, on those resource groups only (an activation at the
+whole subscription is left for the portal).
+
+Why it is built this way:
+
+- Every Azure call goes through `az rest` with a full management.azure.com URL.
+  There is no `az` command for PIM; `az rest` reuses the user's `az login`, the
+  cloud and the proxy CA bundle, so this script never handles a token.
+- Single file, stdlib only (tomllib needs 3.11). The uv shebang runs it on the
+  system Python when that is new enough and fetches one otherwise, because a
+  Codespace's base image ships no python3 at all (F5).
+- Listings are made per subscription: a tenant-wide listing is undocumented (F3).
+- "Active" means a PIM activation: a non-null linkedRoleEligibilityScheduleId
+  with an endDateTime. assignmentType is not trusted (F4).
+- `pup` is this same file: when argv[0] is named pup it runs `pim up`.
+
+Exit codes: 0 done (for up: every resource group asked for is active), 1 an
+Azure call failed (for up: an activation failed, or is requested but not active
+yet, e.g. waiting for approval; for down: a deactivation failed, or the role is
+active at the subscription, which down never ends), 2 usage or config error (nothing was sent).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shlex
+import subprocess
+import sys
+import uuid
+
+# Run as `python3 bin/pim` on an older Python, the tomllib import below would
+# end in a traceback. Say what is wrong instead.
+if sys.version_info < (3, 11):
+    print(f"pim: needs Python 3.11 or newer, and this is {sys.version.split()[0]}. "
+          "Run it as pim (the uv shebang fetches a new enough Python), not with python3.", file=sys.stderr)
+    sys.exit(2)  # an environment problem, like a usage error: nothing was sent
+
+import tomllib  # noqa: E402  (after the version check, on purpose)
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ARM = "https://management.azure.com"
+API_VERSION = "2020-10-01"
+AUTH_PROVIDER = "providers/Microsoft.Authorization"
+CONFIG_NAME = ".azure-pim.toml"
+DEFAULT_ROLE = "Contributor"
+DEFAULT_JUSTIFICATION = "dev"
+# Roles that grant more than Contributor: they can change who has access.
+HIGHER_ROLES: tuple[str, ...] = (
+    "Owner",
+    "User Access Administrator",
+    "Role Based Access Control Administrator",
+)
+INSTALL_AZ = "bash setup.sh --only 18-azure-cli.sh in your codespaces-setup checkout"
+GUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+EXAMPLE_SUBSCRIPTION = "1111aaaa-2222-3333-4444-555555555555"
+# Azure's rule for a resource group name. Checking it keeps ".." and "a/b" out
+# of a request URL: ARM normalises the path, so a PUT at resourceGroups/.. would
+# land on the whole subscription.
+RG_NAME = re.compile(r"[\w().-]{0,89}[\w()-]")
+RG_NAME_RULE = ("a name is 1 to 90 letters, digits, underscores, hyphens, periods or "
+                "parentheses, and can't end in a period")
+RG_SCOPE = re.compile(r"/subscriptions/(?P<sub>[^/]+)/resourceGroups/(?P<rg>[^/]+)", re.IGNORECASE)
+
+EXIT_OK = 0
+EXIT_FAILED = 1
+EXIT_USAGE = 2
+
+
+# ---- errors ----------------------------------------------------------------
+
+
+class PimError(Exception):
+    """An error with a message meant for the user and the exit code it ends in."""
+
+    exit_code = EXIT_FAILED
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class UsageError(PimError):
+    """Bad flags or a bad config: nothing was sent to Azure."""
+
+    exit_code = EXIT_USAGE
+
+
+class AzError(PimError):
+    """An `az` call failed. `fatal` means every later call would fail the same
+    way (az missing, not logged in), so the command stops instead of going on.
+    `code` and `arm_message` are the ARM error's, when Azure sent one (e.g.
+    RoleAssignmentExists), so a caller can branch on the code."""
+
+    def __init__(self, message: str, fatal: bool = False, code: str | None = None,
+                 arm_message: str | None = None) -> None:
+        super().__init__(message)
+        self.fatal = fatal
+        self.code = code
+        self.arm_message = arm_message
+
+
+# ---- durations and times ---------------------------------------------------
+
+ISO_DURATION = re.compile(
+    r"^P(?:(?P<d>\d+)D)?(?:T(?:(?P<h>\d+)H)?(?:(?P<m>\d+)M)?(?:(?P<s>\d+(?:\.\d+)?)S)?)?$"
+)
+HUMAN_DURATION = re.compile(r"^(?:(?P<h>\d+)h)?\s*(?:(?P<m>\d+)m)?$")
+
+
+def parse_iso_duration(text: str) -> timedelta | None:
+    """PT8H, PT1H30M, P1D → a timedelta; anything else → None."""
+    match = ISO_DURATION.match(text.strip().upper())
+    if match is None or not any(match.groupdict().values()):
+        return None
+    parts = {k: float(v) for k, v in match.groupdict().items() if v}
+    return timedelta(days=parts.get("d", 0), hours=parts.get("h", 0),
+                     minutes=parts.get("m", 0), seconds=parts.get("s", 0))
+
+
+def parse_duration_flag(text: str) -> timedelta:
+    """argparse type for --duration: 4h, 90m, 1h30m, or ISO 8601 like PT4H."""
+    value = parse_iso_duration(text)
+    if value is None:
+        match = HUMAN_DURATION.match(text.strip().lower())
+        if match and any(match.groupdict().values()):
+            value = timedelta(hours=int(match["h"] or 0), minutes=int(match["m"] or 0))
+    if value is None:
+        raise argparse.ArgumentTypeError(
+            f"'{text}' is not a duration pim understands: use hours and minutes like 4h, 90m "
+            "or 1h30m, or ISO 8601 like PT4H"
+        )
+    if value < timedelta(minutes=1):
+        raise argparse.ArgumentTypeError(
+            f"'{text}' is shorter than a minute, and Azure takes activations in whole minutes. "
+            "Pass at least 1m, like 30m or 4h"
+        )
+    return value
+
+
+def iso_duration(value: timedelta) -> str:
+    """A timedelta as the ISO 8601 duration Azure expects, e.g. PT8H or PT1H30M."""
+    minutes = int(value.total_seconds() // 60)
+    hours, minutes = divmod(minutes, 60)
+    return "PT" + (f"{hours}H" if hours else "") + (f"{minutes}M" if minutes or not hours else "")
+
+
+def whole_minutes(value: timedelta) -> timedelta:
+    """Rounded down to whole minutes: Azure takes durations in minutes."""
+    return timedelta(minutes=int(value.total_seconds() // 60))
+
+
+def format_max(value: timedelta) -> str:
+    """A policy maximum for people: 8h, 2h 30m, 45m (days shown as hours)."""
+    hours, minutes = divmod(int(value.total_seconds() // 60), 60)
+    if hours and minutes:
+        return f"{hours}h {minutes}m"
+    return f"{hours}h" if hours else f"{minutes}m"
+
+
+def format_left(value: timedelta) -> str:
+    """Time left, always with minutes: 3h 0m, 45m."""
+    hours, minutes = divmod(max(0, int(value.total_seconds() // 60)), 60)
+    return f"{hours}h {minutes}m" if hours else f"{minutes}m"
+
+
+def parse_arm_time(text: str) -> datetime:
+    """ARM timestamps have up to seven fractional digits and a Z; fromisoformat
+    takes at most six, so normalise the fraction first. Naive means UTC."""
+    cleaned = text.strip().replace("Z", "+00:00").replace("z", "+00:00")
+    cleaned = re.sub(r"\.(\d+)", lambda m: "." + (m[1] + "000000")[:6], cleaned, count=1)
+    when = datetime.fromisoformat(cleaned)
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def format_local(when: datetime) -> str:
+    """An instant in the machine's zone (TZ), with the zone's name: a Codespace
+    runs on UTC, so the name is what tells the reader which clock it is."""
+    return when.astimezone().strftime("%Y-%m-%d %H:%M %Z")
+
+
+# ---- output ----------------------------------------------------------------
+
+
+def print_table(headers: Sequence[str], rows: Iterable[Sequence[str]]) -> None:
+    """Plain-text columns, two spaces apart, aligned for a monospace terminal."""
+    table = [list(headers), *[list(row) for row in rows]]
+    widths = [max(len(row[i]) for row in table) for i in range(len(headers))]
+    for row in table:
+        print("  ".join(cell.ljust(widths[i]) for i, cell in enumerate(row)).rstrip())
+
+
+def warn(message: str) -> None:
+    print(f"{program_name()}: {message}", file=sys.stderr)
+
+
+def program_name() -> str:
+    return "pup" if invoked_as_pup() else "pim"
+
+
+def invoked_as_pup() -> bool:
+    return Path(sys.argv[0]).name == "pup"
+
+
+# ---- config ----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ScopeConfig:
+    """One subscription and the resource groups to act on in it."""
+
+    subscription: str
+    resource_groups: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Config:
+    """A repo's .azure-pim.toml, validated."""
+
+    path: Path
+    role: str | None = None
+    justification: str | None = None
+    scopes: tuple[ScopeConfig, ...] = ()
+
+    def contains_rg(self, subscription: str, rg: str) -> bool:
+        return any(s.subscription.lower() == subscription.lower()
+                   and rg.lower() in (r.lower() for r in s.resource_groups) for s in self.scopes)
+
+    def contains_subscription(self, subscription: str) -> bool:
+        return any(s.subscription.lower() == subscription.lower() for s in self.scopes)
+
+
+def find_repo_root(cwd: Path | None = None) -> Path | None:
+    """The git top level of the current directory, or None outside a repo."""
+    try:
+        proc = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=cwd,
+                              capture_output=True, text=True)
+    except FileNotFoundError:
+        return None
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return None
+    return Path(proc.stdout.strip())
+
+
+def load_config(root: Path | None) -> Config | None:
+    """Read and validate .azure-pim.toml at the repo root; None when there is none."""
+    if root is None:
+        return None
+    path = root / CONFIG_NAME
+    if not path.is_file():
+        return None
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except tomllib.TOMLDecodeError as exc:
+        raise UsageError(f"Couldn't read {path}: it is not valid TOML ({exc}). "
+                         "Fix that line, or move the file away and pass flags instead.") from None
+    except (OSError, UnicodeDecodeError) as exc:
+        raise UsageError(f"Couldn't read {path}: {exc}.") from None
+    return validate_config(path, data)
+
+
+def validate_config(path: Path, data: dict[str, object]) -> Config:
+    """Check every key and say, for each problem, which key and what was expected."""
+    problems: list[str] = []
+
+    for key in data:
+        if key not in ("role", "justification", "scope"):
+            problems.append(f"unknown key '{key}'. The keys it can have are role, justification "
+                            "and [[scope]] tables")
+
+    def text_value(key: str, example: str) -> str | None:
+        value = data.get(key)
+        if value is None:
+            return None
+        if not isinstance(value, str) or not value.strip():
+            problems.append(f"'{key}' must be text in quotes, like {key} = \"{example}\"")
+            return None
+        return value.strip()
+
+    role = text_value("role", DEFAULT_ROLE)
+    justification = text_value("justification", DEFAULT_JUSTIFICATION)
+    if role is not None and is_higher_role(role):
+        problems.append(f"role = \"{role}\" grants more than {DEFAULT_ROLE} (it can change who has access), so "
+                        "pim won't activate it from the config. Remove the role line, or name a lower role, "
+                        f"and pass --role {shlex.quote(role)} on the command line when you mean it")
+
+    scopes: list[ScopeConfig] = []
+    raw_scopes = data.get("scope", [])
+    if isinstance(raw_scopes, dict):
+        problems.append("'scope' must be written [[scope]] (two brackets), one table per subscription")
+        raw_scopes = []
+    elif not isinstance(raw_scopes, list):
+        problems.append("'scope' must be [[scope]] tables, each with subscription and resource_groups")
+        raw_scopes = []
+    for number, raw in enumerate(raw_scopes, start=1):
+        where = f"[[scope]] number {number}"
+        if not isinstance(raw, dict):
+            problems.append(f"{where} must be a table with subscription and resource_groups")
+            continue
+        for key in raw:
+            if key not in ("subscription", "resource_groups"):
+                problems.append(f"{where}: unknown key '{key}'. A [[scope]] has subscription and "
+                                "resource_groups")
+        subscription = raw.get("subscription")
+        if not isinstance(subscription, str) or not GUID.match(subscription.strip()):
+            shown = "is missing" if subscription is None else f"'{subscription}' is not a subscription ID"
+            problems.append(f"{where}: subscription {shown}. Expected a subscription ID like "
+                            f"subscription = \"{EXAMPLE_SUBSCRIPTION}\"; pim list shows yours")
+            subscription = None
+        rgs = raw.get("resource_groups")
+        if (not isinstance(rgs, list) or not rgs
+                or not all(isinstance(r, str) and r.strip() for r in rgs)):
+            found = "it is missing" if rgs is None else f"found {describe_toml(rgs)}"
+            problems.append(f"{where}: resource_groups must be a list of resource group names, like "
+                            f"resource_groups = [\"rg-app-dev\"]; {found}")
+            rgs = None
+        else:
+            bad = [r.strip() for r in rgs if not is_rg_name(r.strip())]
+            for name in bad:
+                problems.append(f"{where}: '{name}' is not a resource group name Azure allows: {RG_NAME_RULE}")
+            rgs = None if bad else rgs
+        if subscription and rgs:
+            scopes.append(ScopeConfig(subscription.strip().lower(), tuple(r.strip() for r in rgs)))
+
+    if problems:
+        lines = "\n".join(f"  - {p}" for p in problems)
+        raise UsageError(f"Couldn't use {path}: it has {len(problems)} problem"
+                         f"{'s' if len(problems) > 1 else ''}:\n{lines}")
+    return Config(path=path, role=role, justification=justification, scopes=tuple(scopes))
+
+
+def describe_toml(value: object) -> str:
+    if isinstance(value, str):
+        return f"the text \"{value}\""
+    if isinstance(value, list):
+        return "an empty list" if not value else "a list with something other than names in it"
+    return f"a {type(value).__name__}"
+
+
+def resolve_scopes(subscription: str | None, rgs: Sequence[str] | None,
+                   config: Config | None) -> list[ScopeConfig]:
+    """What to act on: flags override the config.
+
+    --subscription with --rg: exactly those. --subscription alone: the config's
+    resource groups in that subscription, else none named. --rg alone: the
+    config's one subscription. Neither: the config's scopes, merged per
+    subscription. No config and no flags: an empty list; the caller decides
+    what that means (status reads every subscription, up refuses to guess).
+    """
+    if subscription:
+        subscription = subscription.lower()
+        if rgs:
+            return [ScopeConfig(subscription, tuple(rgs))]
+        named = [rg for s in (config.scopes if config else ()) if s.subscription == subscription
+                 for rg in s.resource_groups]
+        return [ScopeConfig(subscription, tuple(dict.fromkeys(named)))]
+    if rgs:
+        subscriptions = list(dict.fromkeys(s.subscription for s in config.scopes)) if config else []
+        if len(subscriptions) != 1:
+            why = (f"there is no {CONFIG_NAME} in this repo" if config is None or not subscriptions
+                   else f"{config.path} names {len(subscriptions)} subscriptions")
+            raise UsageError(f"--rg needs --subscription here: {why}, so pim can't tell which "
+                             "subscription the resource groups are in.")
+        return [ScopeConfig(subscriptions[0], tuple(rgs))]
+    merged: dict[str, list[str]] = {}
+    for s in config.scopes if config else ():
+        merged.setdefault(s.subscription, []).extend(s.resource_groups)
+    return [ScopeConfig(sub, tuple(dict.fromkeys(rg_list))) for sub, rg_list in merged.items()]
+
+
+def effective_role(flag: str | None, config: Config | None) -> str:
+    return flag or (config.role if config else None) or DEFAULT_ROLE
+
+
+def effective_justification(flag: str | None, config: Config | None) -> str:
+    return flag or (config.justification if config else None) or DEFAULT_JUSTIFICATION
+
+
+# ---- az --------------------------------------------------------------------
+
+
+def run_az(args: Sequence[str], what: str) -> str:
+    """Run az with an argv list (never a shell) and return its stdout.
+
+    `what` completes "Couldn't ..." in the error, so the user learns which
+    operation failed as well as why.
+    """
+    try:
+        proc = subprocess.run(["az", *args], capture_output=True, text=True)
+    except FileNotFoundError:
+        raise AzError(f"Couldn't {what}: the Azure CLI (az) is not installed or not on PATH. "
+                      f"Install it with {INSTALL_AZ}, then run az login.", fatal=True) from None
+    if proc.returncode != 0:
+        raise az_failure(what, proc.returncode, proc.stderr)
+    return proc.stdout
+
+
+def arm_error_of(stderr: str) -> tuple[str, str] | None:
+    """The ARM error code and message in az's stderr, if it holds one.
+
+    `az rest` prints `ERROR: Forbidden({"error": {"code": ..., "message": ...}})`;
+    other az commands print `Code: ...` and `Message: ...` lines.
+    """
+    start, end = stderr.find("{"), stderr.rfind("}")
+    if 0 <= start < end:
+        try:
+            data = json.loads(stderr[start:end + 1])
+        except json.JSONDecodeError:
+            data = None
+        if isinstance(data, dict):
+            err = data.get("error", data)
+            if isinstance(err, dict) and err.get("code"):
+                return str(err["code"]), str(err.get("message", "")).strip()
+    code = re.search(r"^Code:\s*(\S+)", stderr, re.MULTILINE)
+    message = re.search(r"^Message:\s*(.+)$", stderr, re.MULTILINE)
+    if code:
+        return code[1], message[1].strip() if message else ""
+    return None
+
+
+LOGIN_CODES = {"InvalidAuthenticationToken", "ExpiredAuthenticationToken", "AuthenticationFailed"}
+
+
+def az_failure(what: str, returncode: int, stderr: str) -> AzError:
+    """Turn a failed az call into a plain sentence; never raw JSON or a traceback."""
+    arm = arm_error_of(stderr)
+    if arm is not None and arm[0] not in LOGIN_CODES:
+        code, message = arm
+        return AzError(f"Couldn't {what}: Azure answered {code}: {message}".rstrip(": "),
+                       code=code, arm_message=message)
+    if arm is not None or re.search(r"az login|AADSTS", stderr, re.IGNORECASE):
+        return AzError(f"Couldn't {what}: the Azure CLI is not logged in, or its login has "
+                       "expired. To fix it, run az login and try again.", fatal=True)
+    lines = [line.strip() for line in stderr.splitlines() if line.strip()]
+    if not lines:
+        return AzError(f"Couldn't {what}: az exited with status {returncode} and printed no error.")
+    said = re.sub(r"^ERROR:\s*", "", lines[-1])[:300]
+    return AzError(f"Couldn't {what}: az failed and said: {said}")
+
+
+def az_rest(method: str, url: str, what: str, body: object | None = None) -> dict:
+    """One ARM call through `az rest`; the parsed JSON response ({} when empty)."""
+    args = ["rest", "--method", method, "--url", url, "--output", "json"]
+    if body is not None:
+        args += ["--body", json.dumps(body)]
+    out = run_az(args, what)
+    if not out.strip():
+        return {}
+    try:
+        data = json.loads(out)
+    except json.JSONDecodeError:
+        raise AzError(f"Couldn't {what}: az rest printed something that is not JSON "
+                      f"({out.strip()[:80]!r}).") from None
+    if not isinstance(data, dict):
+        raise AzError(f"Couldn't {what}: az rest returned {type(data).__name__}, not a JSON object.")
+    return data
+
+
+def az_list(url: str, what: str) -> list[dict]:
+    """Every item of an ARM listing, following nextLink until the last page."""
+    items: list[dict] = []
+    seen: set[str] = set()
+    next_url: str | None = url
+    while next_url and next_url not in seen:
+        seen.add(next_url)
+        page = az_rest("GET", next_url, what)
+        # Malformed items (not an object, or properties not an object) are
+        # skipped: every field pim reads lives under properties.
+        items.extend(item for item in as_list(page.get("value"))
+                     if isinstance(item, dict) and isinstance(item.get("properties"), dict))
+        link = page.get("nextLink")
+        next_url = link if isinstance(link, str) and link else None
+    return items
+
+
+def as_dict(value: object) -> dict:
+    """value when Azure sent an object there, else {}: a malformed answer reads as empty."""
+    return value if isinstance(value, dict) else {}
+
+
+def as_list(value: object) -> list:
+    return value if isinstance(value, list) else []
+
+
+def arm_url(scope: str, resource: str, as_target: bool = False) -> str:
+    """https://management.azure.com{scope}/providers/Microsoft.Authorization/{resource}?..."""
+    url = f"{ARM}{scope}/{AUTH_PROVIDER}/{resource}?api-version={API_VERSION}"
+    return url + "&$filter=asTarget()" if as_target else url
+
+
+# ---- the Azure model -------------------------------------------------------
+
+
+def is_rg_name(name: str) -> bool:
+    return RG_NAME.fullmatch(name) is not None
+
+
+def is_resource_group_scope(scope: str) -> bool:
+    """Exactly /subscriptions/<ID>/resourceGroups/<name>, with a name Azure allows:
+    the only scope pim sends a request at."""
+    match = RG_SCOPE.fullmatch(scope)
+    return bool(match and GUID.match(match["sub"]) and is_rg_name(match["rg"]))
+
+
+def last_segment(resource_id: str) -> str:
+    return resource_id.rstrip("/").rsplit("/", 1)[-1].lower()
+
+
+def subscription_of(scope: str) -> str | None:
+    match = re.match(r"^/subscriptions/([^/]+)", scope, re.IGNORECASE)
+    return match[1].lower() if match else None
+
+
+def resource_group_of(scope: str) -> str | None:
+    match = re.match(r"^/subscriptions/[^/]+/resourceGroups/([^/]+)", scope, re.IGNORECASE)
+    return match[1] if match else None
+
+
+def is_higher_role(role_name: str) -> bool:
+    return any(role_name.lower().startswith(name.lower()) for name in HIGHER_ROLES)
+
+
+@dataclass(frozen=True)
+class Subscription:
+    id: str
+    name: str
+
+
+@dataclass(frozen=True)
+class RoleAtScope:
+    """The parts of an eligibility or assignment instance pim reads."""
+
+    role_name: str
+    role_definition_id: str
+    scope: str
+    scope_type: str  # resourcegroup, subscription, managementgroup, resource
+    scope_name: str
+    principal_id: str
+
+    @property
+    def role_guid(self) -> str:
+        return last_segment(self.role_definition_id)
+
+    @property
+    def subscription_id(self) -> str | None:
+        return subscription_of(self.scope)
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return self.role_guid, self.scope.lower()
+
+
+@dataclass(frozen=True)
+class Eligibility(RoleAtScope):
+    schedule_id: str = ""  # roleEligibilityScheduleId, the full path
+    member_type: str = ""  # Direct, Group or Inherited
+
+    @property
+    def schedule_guid(self) -> str:
+        """What a request's linkedRoleEligibilityScheduleId takes: the bare GUID."""
+        return last_segment(self.schedule_id)
+
+    @property
+    def is_direct(self) -> bool:
+        """Assigned to the user, not through a group: only then is principal_id
+        the user's own. A missing memberType is taken as direct (it can't be told)."""
+        return self.member_type.lower() in ("", "direct")
+
+
+def keep_eligibility(found: dict[tuple[str, str], Eligibility], item: Eligibility) -> None:
+    """One per role and scope, a direct one over one that comes through a group."""
+    kept = found.get(item.key)
+    if kept is None or (item.is_direct and not kept.is_direct):
+        found[item.key] = item
+
+
+@dataclass(frozen=True)
+class Activation(RoleAtScope):
+    end: datetime
+    instance_id: str = ""
+
+
+@dataclass(frozen=True)
+class Policy:
+    """The end-user activation rules of one role at one scope."""
+
+    max_duration: timedelta | None  # None when unknown, or under a minute
+    enabled_rules: tuple[str, ...]  # of MultiFactorAuthentication, Justification, Ticketing
+
+
+def role_at_scope_fields(item: dict) -> dict[str, str]:
+    props = as_dict(item.get("properties"))
+    expanded = as_dict(props.get("expandedProperties"))
+    role = as_dict(expanded.get("roleDefinition"))
+    scope_info = as_dict(expanded.get("scope"))
+    scope = str(props.get("scope") or scope_info.get("id") or "")
+    role_definition_id = str(props.get("roleDefinitionId") or role.get("id") or "")
+    scope_type = str(scope_info.get("type") or "").lower()
+    if not scope_type:
+        scope_type = ("resourcegroup" if re.fullmatch(r"/subscriptions/[^/]+/resourceGroups/[^/]+", scope, re.I)
+                      else "subscription" if re.fullmatch(r"/subscriptions/[^/]+", scope, re.I)
+                      else "managementgroup" if "/managementgroups/" in scope.lower() else "resource")
+    return {
+        "role_name": str(role.get("displayName") or last_segment(role_definition_id)),
+        "role_definition_id": role_definition_id,
+        "scope": scope,
+        "scope_type": scope_type,
+        "scope_name": str(scope_info.get("displayName") or scope.rsplit("/", 1)[-1]),
+        "principal_id": str(props.get("principalId") or ""),
+    }
+
+
+def parse_eligibility(item: dict) -> Eligibility:
+    props = as_dict(item.get("properties"))
+    return Eligibility(**role_at_scope_fields(item),
+                       schedule_id=str(props.get("roleEligibilityScheduleId") or ""),
+                       member_type=str(props.get("memberType") or ""))
+
+
+def parse_activation(item: dict) -> Activation | None:
+    """An assignment instance that is a PIM activation, or None (F4: decided by
+    the link to an eligibility plus an end time, never by assignmentType)."""
+    props = as_dict(item.get("properties"))
+    linked, end = props.get("linkedRoleEligibilityScheduleId"), props.get("endDateTime")
+    if not linked or not end:
+        return None
+    return Activation(**role_at_scope_fields(item), end=parse_arm_time(str(end)),
+                      instance_id=str(item.get("id") or ""))
+
+
+def parse_policy(item: dict) -> Policy:
+    rules = {rule.get("id"): rule for rule in as_list(as_dict(item.get("properties")).get("effectiveRules"))
+             if isinstance(rule, dict)}
+    expiration = as_dict(rules.get("Expiration_EndUser_Assignment"))
+    enablement = as_dict(rules.get("Enablement_EndUser_Assignment"))
+    raw_max = expiration.get("maximumDuration")
+    parsed = parse_iso_duration(raw_max) if isinstance(raw_max, str) else None
+    # Seconds round down to whole minutes; a maximum under a minute (PT0H, PT30S)
+    # can't be sent as a duration, so it counts as unknown, never as PT0M.
+    max_duration = whole_minutes(parsed) if parsed is not None and parsed >= timedelta(minutes=1) else None
+    return Policy(max_duration=max_duration,
+                  enabled_rules=tuple(r for r in as_list(enablement.get("enabledRules")) if isinstance(r, str)))
+
+
+class Azure:
+    """The read calls pim makes, with the policy lookups cached per scope.
+
+    Every method raises AzError; check `fatal` to decide whether to go on.
+    """
+
+    def __init__(self) -> None:
+        self._policies: dict[str, dict[str, Policy] | AzError] = {}
+        self._subscriptions: list[Subscription] | None = None
+
+    def subscriptions(self) -> list[Subscription]:
+        """Enabled subscriptions of the logged-in account (`az account list`)."""
+        if self._subscriptions is None:
+            what = "list your Azure subscriptions"
+            out = run_az(["account", "list", "--output", "json"], what)
+            try:
+                data = json.loads(out or "[]")
+            except json.JSONDecodeError:
+                raise AzError(f"Couldn't {what}: az account list printed something that is not "
+                              "JSON.") from None
+            if not isinstance(data, list):
+                raise AzError(f"Couldn't {what}: az account list printed a {type(data).__name__}, not "
+                              "the list of subscriptions it prints normally.")
+            subs = [Subscription(str(s["id"]).lower(), str(s.get("name") or s["id"]))
+                    for s in data if isinstance(s, dict) and s.get("id")
+                    and str(s.get("state", "Enabled")).lower() == "enabled"]
+            if not subs:
+                raise AzError("Couldn't find any enabled Azure subscription for this login: az account "
+                              "list returned none. If you have not logged in yet, run az login; if you "
+                              "have, check in the portal that your account can see a subscription.",
+                              fatal=True)
+            self._subscriptions = subs
+        return self._subscriptions
+
+    def subscription_names(self) -> dict[str, str]:
+        return {s.id: s.name for s in self.subscriptions()}
+
+    def eligibilities(self, subscription_id: str, label: str) -> list[Eligibility]:
+        """Your eligible roles visible from one subscription, one per role and scope."""
+        items = az_list(arm_url(f"/subscriptions/{subscription_id}", "roleEligibilityScheduleInstances",
+                                as_target=True),
+                        f"read your eligible roles in subscription {label}")
+        found: dict[tuple[str, str], Eligibility] = {}
+        for item in items:
+            keep_eligibility(found, parse_eligibility(item))
+        return list(found.values())
+
+    def activations(self, subscription_id: str, label: str) -> list[Activation]:
+        """Your PIM activations visible from one subscription (ended ones included)."""
+        what = f"read your active roles in subscription {label}"
+        items = az_list(arm_url(f"/subscriptions/{subscription_id}", "roleAssignmentScheduleInstances",
+                                as_target=True), what)
+        found: list[Activation] = []
+        for item in items:
+            try:
+                activation = parse_activation(item)
+            except ValueError:
+                end = as_dict(item.get("properties")).get("endDateTime")
+                raise AzError(f"Couldn't {what}: Azure sent an end time pim can't read ({end!r}).") from None
+            if activation is not None:
+                found.append(activation)
+        return found
+
+    def policy(self, scope: str, role_guid: str, label: str) -> Policy | None:
+        """The activation policy of one role at one scope; None if Azure lists none.
+
+        One call per scope, filtered here by roleDefinitionId, and cached, so a
+        scope with several eligible roles is read once.
+        """
+        key = scope.lower()
+        if key not in self._policies:
+            try:
+                items = az_list(arm_url(scope, "roleManagementPolicyAssignments"),
+                                f"read the activation policy at {label}")
+                by_role: dict[str, Policy] = {}
+                for item in items:
+                    role_id = as_dict(item.get("properties")).get("roleDefinitionId") or ""
+                    by_role.setdefault(last_segment(str(role_id)), parse_policy(item))
+                self._policies[key] = by_role
+            except AzError as exc:
+                self._policies[key] = exc
+                raise
+        cached = self._policies[key]
+        if isinstance(cached, AzError):
+            raise AzError(cached.message, cached.fatal, cached.code, cached.arm_message)
+        return cached.get(role_guid.lower())
+
+
+def scope_label(item: RoleAtScope, names: dict[str, str]) -> str:
+    """How a scope reads in a table: 'Dev Sub / rg-app-dev', 'Dev Sub', ..."""
+    sub = item.subscription_id
+    sub_name = names.get(sub, sub) if sub else None
+    if item.scope_type == "managementgroup":
+        return f"management group {item.scope_name}"
+    if item.scope_type == "subscription":
+        return sub_name or item.scope_name
+    if item.scope_type == "resourcegroup":
+        return f"{sub_name} / {item.scope_name}"
+    rg = resource_group_of(item.scope)
+    return " / ".join(part for part in (sub_name, rg, item.scope_name) if part)
+
+
+def subscription_label(subscription_id: str, names: dict[str, str]) -> str:
+    name = names.get(subscription_id)
+    return f"{name} ({subscription_id})" if name else subscription_id
+
+
+# ---- commands --------------------------------------------------------------
+
+
+@dataclass
+class Context:
+    """What every command gets: the repo's config (None outside a repo or when
+    it has none) and the Azure reader."""
+
+    config: Config | None
+    azure: Azure
+
+
+def cmd_list(args: argparse.Namespace, ctx: Context) -> int:
+    """Eligible roles x scopes, with each one's policy maximum."""
+    names = ctx.azure.subscription_names()
+    targets = [args.subscription.lower()] if args.subscription else list(names)
+    problems: list[str] = []
+
+    eligible: dict[tuple[str, str], Eligibility] = {}
+    for sub in targets:
+        try:
+            for eligibility in ctx.azure.eligibilities(sub, subscription_label(sub, names)):
+                keep_eligibility(eligible, eligibility)
+        except AzError as exc:
+            if exc.fatal:
+                raise
+            problems.append(exc.message)
+
+    if not eligible:
+        where = subscription_label(targets[0], names) if len(targets) == 1 else f"{len(targets)} subscriptions"
+        print(f"No eligible PIM roles found in {where}.")
+        return report_problems(problems)
+
+    rows: list[tuple[str, str, str, str, str]] = []
+    unknown = False
+    higher: list[str] = []
+    for item in sorted(eligible.values(), key=lambda e: (scope_label(e, names).lower(), e.role_name.lower())):
+        label = scope_label(item, names)
+        try:
+            policy = ctx.azure.policy(item.scope, item.role_guid, label)
+        except AzError as exc:
+            if exc.fatal:
+                raise
+            if exc.message not in problems:
+                problems.append(exc.message)
+            policy = None
+        max_text = format_max(policy.max_duration) if policy and policy.max_duration else "unknown"
+        unknown = unknown or max_text == "unknown"
+        note = f"higher than {DEFAULT_ROLE}" if is_higher_role(item.role_name) else ""
+        if note:
+            higher.append(f"{item.role_name} on {label}")
+        rows.append((item.role_name, label, max_text, config_mark(item, ctx.config), note))
+
+    print_table(("ROLE", "SCOPE", "MAX", "CONFIG", "NOTE"), rows)
+    print()
+    if ctx.config is not None:
+        print(f"CONFIG: yes = named in {CONFIG_NAME}; covers = a subscription eligibility "
+              "that covers resource groups it names.")
+    if unknown:
+        print("MAX unknown: pim could not read that role's activation policy at that scope.")
+    if higher:
+        print(f"Eligible for more than {DEFAULT_ROLE}: {'; '.join(higher)}. "
+              "pup never activates these unless you name one with --role.")
+    return report_problems(problems)
+
+
+def config_mark(item: Eligibility, config: Config | None) -> str:
+    sub = item.subscription_id
+    if config is None or sub is None:
+        return ""
+    if item.scope_type == "resourcegroup" and config.contains_rg(sub, item.scope_name):
+        return "yes"
+    if item.scope_type == "subscription" and config.contains_subscription(sub):
+        return "covers"
+    return ""
+
+
+def cmd_status(args: argparse.Namespace, ctx: Context) -> int:
+    """Active PIM activations: role, scope, when each ends and the time left."""
+    names = ctx.azure.subscription_names()
+    scopes = resolve_scopes(args.subscription, None, ctx.config)
+    targets = list(dict.fromkeys(s.subscription for s in scopes)) or list(names)
+    problems: list[str] = []
+    now = datetime.now(timezone.utc)
+
+    active: dict[str, Activation] = {}
+    for sub in targets:
+        try:
+            for activation in ctx.azure.activations(sub, subscription_label(sub, names)):
+                if activation.end > now:
+                    active.setdefault(activation.instance_id or repr(activation.key), activation)
+        except AzError as exc:
+            if exc.fatal:
+                raise
+            problems.append(exc.message)
+
+    if not active:
+        where = subscription_label(targets[0], names) if len(targets) == 1 else f"{len(targets)} subscriptions"
+        readable = " that pim could read" if problems else ""
+        print(f"No PIM activations are active in {where}{readable}.")
+        return report_problems(problems)
+
+    ordered = sorted(active.values(), key=lambda a: (a.end, scope_label(a, names).lower()))
+    print_table(("ROLE", "SCOPE", "ENDS", "LEFT"),
+                [(a.role_name, scope_label(a, names), format_local(a.end), format_left(a.end - now))
+                 for a in ordered])
+    return report_problems(problems)
+
+
+# ---- up --------------------------------------------------------------------
+
+# Narrowest first: an eligibility on the resource group itself beats one on its
+# subscription, which beats one on a management group above it.
+SCOPE_RANK = {"resourcegroup": 0, "subscription": 1, "managementgroup": 2}
+# Request statuses (roleAssignmentScheduleRequests properties.status).
+DONE_STATUSES = frozenset({"Provisioned"})
+# A SelfDeactivate commonly answers Revoked; Provisioned also means it ended.
+DEACTIVATED_STATUSES = frozenset({"Revoked", "Provisioned"})
+REVOKING_STATUSES = frozenset({"PendingRevocation"})
+APPROVAL_STATUSES = frozenset({"PendingApproval", "PendingApprovalProvisioning", "PendingAdminDecision"})
+IN_PROGRESS_STATUSES = frozenset({"Accepted", "PendingEvaluation", "Granted", "PendingProvisioning",
+                                  "ProvisioningStarted", "PendingScheduleCreation", "ScheduleCreated",
+                                  "PendingExternalProvisioning"})
+CLI_PIN_ISSUE = "https://github.com/johnmathews/codespaces-setup/issues/140"
+# An activation with less time left than this gets a note on how to renew it.
+RENEW_WITHIN = timedelta(minutes=15)
+
+
+def covers(above: str, scope: str) -> bool:
+    """True when `above` is `scope` or one of its ancestors (ARM IDs nest by path)."""
+    above, scope = above.lower().rstrip("/"), scope.lower().rstrip("/")
+    return scope == above or scope.startswith(above + "/")
+
+
+def covers_rg(item: RoleAtScope, rg_scope: str) -> bool:
+    """The item's scope is the resource group or above it. A management group's
+    ID does not contain the subscriptions under it, so one listed from the
+    resource group's subscription is taken as above it: Azure lists, for a
+    subscription, only the management groups it sits in."""
+    return item.scope_type == "managementgroup" or covers(item.scope, rg_scope)
+
+
+def scope_phrase(item: RoleAtScope, names: dict[str, str]) -> str:
+    """'subscription Dev Sub', 'management group Platform', 'rg-app-dev'."""
+    if item.scope_type == "subscription":
+        return f"subscription {scope_label(item, names)}"
+    if item.scope_type == "managementgroup":
+        return scope_label(item, names)
+    return item.scope_name
+
+
+def flag_duration(value: timedelta) -> str:
+    """A duration the way --duration takes it: 8h, 2h30m, 45m."""
+    return format_max(value).replace(" ", "")
+
+
+def round_to_minute(value: timedelta) -> timedelta:
+    return timedelta(minutes=round(value.total_seconds() / 60))
+
+
+@dataclass(frozen=True)
+class ActivationRequest:
+    """One PUT to send: where, what, and what pim knows about the limits."""
+
+    url: str
+    body: dict
+    duration: timedelta
+    max_duration: timedelta | None
+    justification: str
+
+
+@dataclass
+class Outcome:
+    """What happened (or will) on one resource group, for up or down.
+
+    kind, for up: active (already, before or by RoleAssignmentExists),
+    activated, pending (requested, not active yet), failed, planned (a request
+    to send). For down also: inactive, deactivated, skipped.
+    """
+
+    role: str
+    label: str
+    kind: str
+    text: str
+    notes: list[str] = field(default_factory=list)
+    request: ActivationRequest | DownRequest | None = None
+
+    def show(self) -> None:
+        print(f"{self.role} on {self.label}: {self.text}")
+        for note in self.notes:
+            print(f"  {note}")
+
+
+def cmd_up(args: argparse.Namespace, ctx: Context) -> int:
+    """Activate a role on the config's (or the flags') resource groups, each at
+    its policy maximum, at the resource group scope.
+
+    Two passes: first every read (eligibilities, activations, policies) and the
+    request for each resource group, so a usage error (a --duration over a
+    maximum) stops before anything is sent; then the sends, printed one by one.
+    """
+    command = "pup" if invoked_as_pup() else "pim up"
+    role = effective_role(args.role, ctx.config)
+    justification = effective_justification(args.justification, ctx.config)
+    scopes = resolve_scopes(args.subscription, args.rg, ctx.config)
+    if not any(s.resource_groups for s in scopes):
+        return refuse_without_resource_groups(args, ctx, command, scopes)
+
+    names = ctx.azure.subscription_names()
+    now = datetime.now(timezone.utc)
+    outcomes: list[Outcome] = []
+    usage: list[str] = []
+    higher: dict[tuple[str, str], str] = {}
+    role_shown = role
+
+    for scope in scopes:
+        sub = scope.subscription
+        sub_label = subscription_label(sub, names)
+        rg_names = list({rg.lower(): rg for rg in scope.resource_groups}.values())
+        labels = [f"{names.get(sub, sub)} / {rg}" for rg in rg_names]
+        try:
+            eligible = ctx.azure.eligibilities(sub, sub_label)
+        except AzError as exc:
+            if exc.fatal:
+                raise
+            outcomes += [Outcome(role, label, "failed", f"failed: {exc.message}") for label in labels]
+            continue
+        try:
+            active = ctx.azure.activations(sub, sub_label)
+        except AzError as exc:
+            if exc.fatal:
+                raise
+            warn(f"{exc.message} pim will try to activate anyway; Azure skips any that are already active.")
+            active = []
+
+        for rg_name, label in zip(rg_names, labels):
+            rg_scope = f"/subscriptions/{sub}/resourceGroups/{rg_name}"
+            outcome = plan_resource_group(role, rg_scope, rg_name, label, eligible, active, now, args,
+                                          justification, ctx, names, usage)
+            role_shown = outcome.role if outcome.role.lower() == role.lower() else role_shown
+            outcomes.append(outcome)
+            for item in eligible:
+                if (is_higher_role(item.role_name) and item.role_name.lower() != role.lower()
+                        and covers_rg(item, rg_scope)):
+                    higher.setdefault(item.key, f"{item.role_name} on {scope_label(item, names)}")
+
+    if usage:
+        for problem in usage:
+            warn(problem)
+        warn("Nothing was sent.")
+        return EXIT_USAGE
+
+    for outcome in outcomes:
+        if outcome.request is not None and not args.dry_run:
+            send_activation(outcome, command, ctx)
+        outcome.show()
+        if outcome.request is not None and args.dry_run:
+            print_request(outcome.request)
+
+    if higher:
+        examples = list(higher.values())
+        first = examples[0].split(" on ")[0]
+        quoted = f'"{first}"' if " " in first else first
+        print(f"Not activated: you are also eligible for {'; '.join(examples)}. These grant more than "
+              f"{DEFAULT_ROLE}; {command} activates one only when you name it, e.g. {command} --role {quoted}.")
+    return up_summary(role_shown, outcomes, args.dry_run)
+
+
+def plan_resource_group(role: str, rg_scope: str, rg_name: str, label: str, eligible: Sequence[Eligibility],
+                        active: Sequence[Activation], now: datetime, args: argparse.Namespace,
+                        justification: str, ctx: Context, names: dict[str, str],
+                        usage: list[str]) -> Outcome:
+    """Decide one resource group: already active, a failure, or a request to send."""
+    covering = [a for a in active if a.role_name.lower() == role.lower() and a.end > now
+                and covers_rg(a, rg_scope)]
+    if covering:
+        current = max(covering, key=lambda a: a.end)
+        here = current.scope.lower() == rg_scope.lower()
+        where = "" if here else f" (activated at {scope_phrase(current, names)})"
+        left = current.end - now
+        notes: list[str] = []
+        if left < RENEW_WITHIN:
+            command = "pup" if invoked_as_pup() else "pim up"
+            flags = scope_flags(args)
+            # Azure refuses a second activation while one is active, so the
+            # only way to a fresh one is to end this one first.
+            notes.append(f"It ends in {format_left(left)}. For a fresh activation, run pim down{flags} and "
+                         f"then {command}{flags} again (Azure refuses a second activation while one is active)."
+                         if here else
+                         f"It ends in {format_left(left)}. pim down doesn't end an activation at "
+                         f"{scope_phrase(current, names)}; for a fresh one, end it in the Azure portal (PIM, "
+                         f"Active assignments), then run {command}{flags} again.")
+        return Outcome(current.role_name, label, "active",
+                       f"already active until {format_local(current.end)} ({format_left(left)} left){where}",
+                       notes)
+
+    matches = [e for e in eligible if e.role_name.lower() == role.lower() and covers_rg(e, rg_scope)]
+    if not matches:
+        return Outcome(role, label, "failed",
+                       f"failed: there is no eligible {role} role on this resource group or above it, so "
+                       "there is nothing to activate. pim list shows what you can activate.")
+    direct = [e for e in matches if e.is_direct]
+    if not direct:
+        kinds = ", ".join(sorted({e.member_type for e in matches}))
+        return Outcome(matches[0].role_name, label, "failed",
+                       f"failed: your {matches[0].role_name} eligibility here is not assigned to you directly "
+                       f"(Azure says memberType {kinds}, for example it comes through a group), and pim activates "
+                       "only eligibilities assigned to you directly. Activate it in the Azure portal (PIM, My "
+                       "roles).")
+    chosen = min(direct, key=lambda e: SCOPE_RANK.get(e.scope_type, 3))
+    notes: list[str] = []
+    if chosen.scope.lower() == rg_scope.lower():
+        rg_scope = chosen.scope  # Azure's own spelling of the name
+    else:
+        notes.append(f"eligible at {scope_phrase(chosen, names)}; activating at {rg_name} only")
+    if not chosen.principal_id or not chosen.schedule_guid:
+        return Outcome(chosen.role_name, label, "failed",
+                       "failed: Azure listed the eligibility without its principal or schedule ID, which an "
+                       "activation request needs. Activate it in the Azure portal.", notes)
+
+    # The policy that governs a request is the one at the request's scope; when
+    # Azure lists none for the role there, the eligibility's scope is the next
+    # place a policy can be set. A read error means "unknown", never a guess.
+    policy: Policy | None = None
+    problem: str | None = None
+    places = [(rg_scope, label), (chosen.scope, scope_label(chosen, names))]
+    for place, place_label in list(dict.fromkeys(places)):
+        try:
+            policy = ctx.azure.policy(place, chosen.role_guid, place_label)
+        except AzError as exc:
+            if exc.fatal:
+                raise
+            problem = exc.message
+            break
+        if policy is not None:
+            break
+
+    if policy is not None and "Ticketing" in policy.enabled_rules:
+        return Outcome(chosen.role_name, label, "failed",
+                       f"failed: {chosen.role_name}'s activation policy here requires a ticket number, which "
+                       "pim can't send. Activate it in the Azure portal.", notes)
+    max_duration = policy.max_duration if policy is not None else None
+    if args.duration is not None:
+        if max_duration is not None and args.duration > max_duration:
+            usage.append(f"--duration {flag_duration(args.duration)} is longer than {chosen.role_name}'s "
+                         f"activation policy allows on {label}: at most {format_max(max_duration)}. Pass "
+                         f"--duration {flag_duration(max_duration)} or less, or leave --duration out to get "
+                         "each resource group's maximum.")
+        duration = args.duration
+    elif max_duration is not None:
+        duration = max_duration
+    else:
+        why = (problem.rstrip(".") if problem else
+               f"Azure lists no activation policy for {chosen.role_name} at {rg_name} or at "
+               f"{scope_phrase(chosen, names)}")
+        return Outcome(chosen.role_name, label, "failed",
+                       f"failed: pim couldn't find the longest activation the policy allows ({why}), and "
+                       "won't guess one. Pass --duration, like --duration 4h; Azure refuses one longer than "
+                       "the policy allows.", notes)
+
+    if not is_resource_group_scope(rg_scope):
+        return refused_scope(chosen.role_name, label, rg_scope, notes)
+    body = {"properties": {
+        "principalId": chosen.principal_id,
+        "roleDefinitionId": f"/subscriptions/{subscription_of(rg_scope)}/{AUTH_PROVIDER}/roleDefinitions/"
+                            f"{chosen.role_guid}",
+        "requestType": "SelfActivate",
+        "linkedRoleEligibilityScheduleId": chosen.schedule_guid,
+        "justification": justification,
+        "scheduleInfo": {"startDateTime": None,
+                         "expiration": {"type": "AfterDuration", "endDateTime": None,
+                                        "duration": iso_duration(duration)}},
+    }}
+    request = ActivationRequest(url=arm_url(rg_scope, f"roleAssignmentScheduleRequests/{uuid.uuid4()}"),
+                                body=body, duration=duration, max_duration=max_duration,
+                                justification=justification)
+    return Outcome(chosen.role_name, label, "planned",
+                   f"would activate for {format_max(duration)} (dry run: nothing sent)", notes, request)
+
+
+def scope_flags(args: argparse.Namespace) -> str:
+    """The --role, --subscription and --rg flags this run was given, for a
+    command line pim suggests."""
+    flags = f" --role {shlex.quote(args.role)}" if args.role else ""
+    flags += f" --subscription {args.subscription}" if args.subscription else ""
+    return flags + "".join(f" --rg {shlex.quote(rg)}" for rg in args.rg or ())
+
+
+def refused_scope(role: str, label: str, scope: str, notes: list[str] | None = None) -> Outcome:
+    """A request pim won't send: its scope is not exactly one resource group."""
+    return Outcome(role, label, "failed",
+                   f"failed: pim won't send a request at {scope!r}: it is not exactly one resource group "
+                   "(/subscriptions/<ID>/resourceGroups/<name>), and Azure could apply it to a wider scope. "
+                   "Nothing was sent for it; do this one in the Azure portal.", notes or [])
+
+
+def put_request(url: str, what: str, body: dict) -> dict:
+    """The one place a PUT is sent. The URL's scope is checked again here, so
+    no path can send a request anywhere but one resource group."""
+    scope = url[len(ARM):].split(f"/{AUTH_PROVIDER}/", 1)[0] if url.startswith(ARM) else url
+    if not is_resource_group_scope(scope):
+        raise AzError(f"Couldn't {what}: pim won't send a request at {scope!r}, which is not exactly one "
+                      "resource group. Nothing was sent.")
+    return az_rest("PUT", url, what, body)
+
+
+def send_activation(outcome: Outcome, command: str, ctx: Context) -> None:
+    """PUT the request and turn Azure's answer into the outcome's result."""
+    request = outcome.request
+    assert request is not None
+    try:
+        answer = put_request(request.url, f"activate {outcome.role} on {outcome.label}", request.body)
+    except AzError as exc:
+        if exc.fatal:
+            raise
+        outcome.kind, outcome.text, extra = activation_error(exc, outcome.role, request, command)
+        outcome.notes += extra
+        return
+    props = as_dict(answer.get("properties"))
+    status = str(props.get("status") or "")
+    if status in DONE_STATUSES:
+        start = as_dict(props.get("scheduleInfo")).get("startDateTime")
+        try:
+            began = parse_arm_time(str(start)) if start else datetime.now(timezone.utc)
+        except ValueError:
+            began = datetime.now(timezone.utc)
+        end = began + request.duration
+        left = round_to_minute(end - datetime.now(timezone.utc))
+        outcome.kind, outcome.text = "activated", f"activated until {format_local(end)} ({format_left(left)} left)"
+    elif status in APPROVAL_STATUSES:
+        outcome.kind = "pending"
+        outcome.text = (f"requested, waiting for approval (Azure says {status}). It is not active until an "
+                        "approver accepts it; pim status shows it once it is.")
+    elif status in IN_PROGRESS_STATUSES:
+        outcome.kind = "pending"
+        outcome.text = (f"requested, not active yet: Azure says {status or 'nothing'}. Check with pim status "
+                        "in a minute.")
+    else:
+        outcome.kind = "failed"
+        outcome.text = (f"failed: Azure answered the request with status {status or '(none)'}, so the role "
+                        "is not active. The Azure portal's PIM requests page shows why.")
+
+
+def activation_error(exc: AzError, role: str, request: ActivationRequest,
+                     command: str) -> tuple[str, str, list[str]]:
+    """An activation PUT's ARM error as (kind, text, notes): plain lines, never raw JSON."""
+    code, message = exc.code or "", exc.arm_message or ""
+    if code == "RoleAssignmentExists":
+        return "active", "already active (Azure says this role is already assigned here)", []
+    if code == "RoleAssignmentRequestPolicyValidationFailed":
+        if "MfaRule" in message:
+            return "failed", ("failed: this role's policy needs MFA and your az login token doesn't carry it."), [
+                f"Run az logout && az login and sign in with MFA, then run {command} again.",
+                "The Azure CLI this Codespace installs (2.68.0) has no az login --claims-challenge, which would "
+                f"ask for MFA directly: {CLI_PIN_ISSUE}",
+            ]
+        if "ExpirationRule" in message:
+            limit = (f"; pim read a maximum of {format_max(request.max_duration)}" if request.max_duration
+                     else "")
+            return "failed", (f"failed: Azure says {format_max(request.duration)} is longer than {role}'s policy "
+                              f"allows here{limit}. Pass a shorter --duration."), []
+        if "JustificationRule" in message:
+            return "failed", (f"failed: Azure rejected the justification \"{request.justification}\" (the policy "
+                              "may require a particular wording). Pass another with -j."), []
+        if "EligibilityRule" in message:
+            return "failed", ("failed: Azure found no valid eligibility for this activation: it may have expired "
+                              "or been removed. pim list shows what you can activate now."), []
+        if "TicketingRule" in message:
+            return "failed", (f"failed: {role}'s policy requires a ticket number, which pim can't send. "
+                              "Activate it in the Azure portal."), []
+    if code:
+        return "failed", f"failed: Azure answered {code}: {message}".rstrip(": "), []
+    return "failed", f"failed: {exc.message}", []
+
+
+def up_summary(role: str, outcomes: Sequence[Outcome], dry_run: bool) -> int:
+    """The closing line, and the exit code: 0 only if every resource group is
+    active (or, in a dry run, would be requested or already is)."""
+    count = {kind: sum(1 for o in outcomes if o.kind == kind)
+             for kind in ("active", "activated", "pending", "failed", "planned")}
+    total = len(outcomes)
+    noun = "resource group" if total == 1 else "resource groups"
+    if dry_run:
+        parts = [f"{count['planned']} activation request{'s' if count['planned'] != 1 else ''} printed"]
+    else:
+        parts = [f"{count['activated']} activated now"] if count["activated"] else []
+    if count["active"]:
+        parts.append(f"{count['active']} already active")
+    if count["pending"]:
+        parts.append(f"{count['pending']} requested but not active yet")
+    if count["failed"]:
+        parts.append(f"{count['failed']} failed")
+    if dry_run:
+        print(f"Dry run, nothing sent: {', '.join(parts)} ({total} {noun}).")
+    else:
+        live = count["active"] + count["activated"]
+        print(f"{role} is active on {live} of {total} {noun}" + (f": {', '.join(parts)}." if parts else "."))
+    return EXIT_FAILED if count["failed"] or count["pending"] else EXIT_OK
+
+
+def refuse_without_resource_groups(args: argparse.Namespace, ctx: Context, command: str,
+                                   scopes: Sequence[ScopeConfig], verb: str = "activate") -> int:
+    """No resource group named anywhere: for up, show what is eligible; say
+    which flag or config is missing, exit 2. pim never guesses a scope."""
+    names: dict[str, str] = {}
+    try:
+        names = ctx.azure.subscription_names()
+        targets = ([s.subscription for s in scopes] or list(names)) if verb == "activate" else []
+        found: dict[tuple[str, str], Eligibility] = {}
+        for sub in targets:
+            for item in ctx.azure.eligibilities(sub, subscription_label(sub, names)):
+                keep_eligibility(found, item)
+        if found:
+            print("You are eligible for these (pim list also shows each one's maximum):")
+            print_table(("ROLE", "SCOPE"), sorted(((e.role_name, scope_label(e, names)) for e in found.values()),
+                                                  key=lambda row: (row[1].lower(), row[0].lower())))
+            print()
+    except AzError as exc:
+        warn(f"(pim couldn't list what you are eligible for: {exc.message})")
+
+    config = ctx.config
+    if config is not None:
+        source = f"{config.path} names none" + (" in that subscription" if args.subscription else "")
+    elif find_repo_root() is None:
+        source = f"you are not in a git repo, so there is no {CONFIG_NAME}"
+    else:
+        source = f"there is no {CONFIG_NAME} at the root of this git repo"
+    if args.subscription:
+        raise UsageError(f"{command} needs resource groups to {verb} in subscription "
+                         f"{subscription_label(args.subscription, names)}: "
+                         f"{source}, and no --rg was given. Pass --rg NAME (repeat it for more), or add a "
+                         f"[[scope]] for this subscription to {CONFIG_NAME}.")
+    raise UsageError(f"{command} needs resource groups to {verb}: {source}, and no --rg was given. Add a "
+                     f"[[scope]] with subscription and resource_groups to {CONFIG_NAME} at the repo root (pim "
+                     "--help shows the format), or pass --subscription ID --rg NAME.")
+
+
+@dataclass(frozen=True)
+class DownRequest:
+    """One deactivation PUT to send."""
+
+    url: str
+    body: dict
+    wider: str = ""  # a wider scope the role is still active at, which pim does not end
+
+
+def print_request(request: ActivationRequest | DownRequest) -> None:
+    """A dry run's output for one request: the PUT line and its JSON body."""
+    print(f"  PUT {request.url}")
+    for line in json.dumps(request.body, indent=2).splitlines():
+        print(f"  {line}")
+    print()
+
+
+def cmd_down(args: argparse.Namespace, ctx: Context) -> int:
+    """End a role's activation early on the config's (or the flags') resource
+    groups.
+
+    Only an activation made at the resource group itself is ended. One made at
+    the subscription (or above) covers every resource group under it, so ending
+    it because one resource group was named would silently take away the
+    others: it is reported and left alone, and that resource group counts as
+    not done (exit 1). The request is Azure's SelfDeactivate PUT with the
+    activation's principalId and roleDefinitionId; linkedRoleEligibilityScheduleId
+    is left out because Azure's documentation lists only those two as required.
+    """
+    role = effective_role(args.role, ctx.config)
+    scopes = resolve_scopes(args.subscription, args.rg, ctx.config)
+    if not any(s.resource_groups for s in scopes):
+        return refuse_without_resource_groups(args, ctx, "pim down", scopes, verb="deactivate")
+
+    names = ctx.azure.subscription_names()
+    now = datetime.now(timezone.utc)
+    outcomes: list[Outcome] = []
+    for scope in scopes:
+        sub = scope.subscription
+        rg_names = list({rg.lower(): rg for rg in scope.resource_groups}.values())
+        labels = [f"{names.get(sub, sub)} / {rg}" for rg in rg_names]
+        try:
+            active = ctx.azure.activations(sub, subscription_label(sub, names))
+        except AzError as exc:
+            if exc.fatal:
+                raise
+            outcomes += [Outcome(role, label, "failed", f"failed: {exc.message}") for label in labels]
+            continue
+        for rg_name, label in zip(rg_names, labels):
+            rg_scope = f"/subscriptions/{sub}/resourceGroups/{rg_name}"
+            outcomes.append(plan_deactivation(role, rg_scope, label, active, now, names))
+
+    for outcome in outcomes:
+        if outcome.request is not None and not args.dry_run:
+            send_deactivation(outcome)
+        outcome.show()
+        if outcome.request is not None and args.dry_run:
+            print_request(outcome.request)
+    return down_summary(role, outcomes, args.dry_run)
+
+
+def plan_deactivation(role: str, rg_scope: str, label: str, active: Sequence[Activation], now: datetime,
+                      names: dict[str, str]) -> Outcome:
+    """Decide one resource group: nothing active, only a wider activation (skip),
+    or a request to send (with a note when a wider one stays active too)."""
+    live = [a for a in active if a.role_name.lower() == role.lower() and a.end > now
+            and covers_rg(a, rg_scope)]
+    here = [a for a in live if a.scope.lower() == rg_scope.lower()]
+    wider = [a for a in live if a.scope.lower() != rg_scope.lower()]
+    wider_phrase = " and ".join(dict.fromkeys(scope_phrase(a, names) for a in wider))
+    skip_note = (f"Ending it would remove {role} from every resource group under it, not only this one, so "
+                 "pim leaves it alone. End it in the Azure portal (PIM, Active assignments). "
+                 "--subscription only says where pim looks; pim down never ends a subscription-wide "
+                 "activation.")
+    if not live:
+        return Outcome(role, label, "inactive", "nothing to deactivate (not active here)")
+    if not here:
+        return Outcome(wider[0].role_name, label, "skipped",
+                       f"not deactivated: it is active at {wider_phrase}, not at this resource group.",
+                       [skip_note])
+    chosen = here[0]
+    if not chosen.principal_id or not chosen.role_definition_id:
+        return Outcome(chosen.role_name, label, "failed",
+                       "failed: Azure listed the activation without its principal or role definition ID, "
+                       "which a deactivation request needs. End it in the Azure portal.")
+    if not is_resource_group_scope(chosen.scope):
+        return refused_scope(chosen.role_name, label, chosen.scope)
+    body = {"properties": {"principalId": chosen.principal_id, "roleDefinitionId": chosen.role_definition_id,
+                           "requestType": "SelfDeactivate"}}
+    request = DownRequest(url=arm_url(chosen.scope, f"roleAssignmentScheduleRequests/{uuid.uuid4()}"),
+                          body=body, wider=wider_phrase)
+    notes = [skip_note] if wider else []
+    return Outcome(chosen.role_name, label, "planned", "would deactivate (dry run: nothing sent)", notes,
+                   request)
+
+
+FIVE_MINUTES = re.compile(r"\b(5|five)[ -]minutes?\b", re.IGNORECASE)
+
+
+def send_deactivation(outcome: Outcome) -> None:
+    """PUT the request and turn Azure's answer into the outcome's result."""
+    request = outcome.request
+    assert isinstance(request, DownRequest)
+    try:
+        answer = put_request(request.url, f"deactivate {outcome.role} on {outcome.label}", request.body)
+    except AzError as exc:
+        if exc.fatal:
+            raise
+        code, message = exc.code or "", exc.arm_message or ""
+        outcome.kind = "failed"
+        if "ActiveDuration" in code or FIVE_MINUTES.search(message):
+            outcome.text = ("failed: activated less than five minutes ago; Azure refuses to end it yet. "
+                            "Try again in a few minutes.")
+        elif code:
+            outcome.text = f"failed: Azure answered {code}: {message}".rstrip(": ")
+        else:
+            outcome.text = f"failed: {exc.message}"
+        return
+    status = str(as_dict(answer.get("properties")).get("status") or "")
+    if status in DEACTIVATED_STATUSES:
+        outcome.kind, outcome.text = "deactivated", "deactivated"
+    elif status in REVOKING_STATUSES or status in IN_PROGRESS_STATUSES:
+        outcome.kind = "pending"
+        outcome.text = (f"requested, not ended yet: Azure is still ending it (it says {status}). Check with "
+                        "pim status in a minute.")
+    else:
+        outcome.kind = "failed"
+        outcome.text = (f"failed: Azure answered the request with status {status or '(none)'}, so the role "
+                        "may still be active. pim status shows what is active; the Azure portal's PIM "
+                        "requests page shows why.")
+    if request.wider and outcome.kind == "deactivated":
+        outcome.kind = "skipped"  # ended here, but a wider activation still grants the role
+        outcome.text = f"deactivated here, but {outcome.role} is still active at {request.wider}"
+
+
+def down_summary(role: str, outcomes: Sequence[Outcome], dry_run: bool) -> int:
+    """The closing line and the exit code: 0 only if every resource group is
+    (or, in a dry run, would be) without the role."""
+    count = {kind: sum(1 for o in outcomes if o.kind == kind)
+             for kind in ("inactive", "deactivated", "pending", "skipped", "failed", "planned")}
+    total = len(outcomes)
+    noun = "resource group" if total == 1 else "resource groups"
+    if count["inactive"] == total:
+        print(f"Nothing to deactivate: {role} is not active on {'this' if total == 1 else 'any of these'} "
+              f"{noun}.")
+        return EXIT_OK
+    parts = []
+    if dry_run:
+        parts.append(f"{count['planned']} deactivation request{'s' if count['planned'] != 1 else ''} printed")
+    elif count["deactivated"]:
+        parts.append(f"{count['deactivated']} deactivated now")
+    if count["inactive"]:
+        parts.append(f"{count['inactive']} not active")
+    if count["pending"]:
+        parts.append(f"{count['pending']} requested but not ended yet")
+    if count["skipped"]:
+        parts.append(f"{count['skipped']} skipped (active at a wider scope)")
+    if count["failed"]:
+        parts.append(f"{count['failed']} failed")
+    if dry_run:
+        print(f"Dry run, nothing sent: {', '.join(parts)} ({total} {noun}).")
+    else:
+        done = count["inactive"] + count["deactivated"]
+        print(f"{role} is inactive on {done} of {total} {noun}: {', '.join(parts)}.")
+    return EXIT_FAILED if count["failed"] or count["pending"] or count["skipped"] else EXIT_OK
+
+
+def report_problems(problems: Sequence[str]) -> int:
+    for problem in problems:
+        warn(problem)
+    return EXIT_FAILED if problems else EXIT_OK
+
+
+COMMANDS: dict[str, Callable[[argparse.Namespace, Context], int]] = {
+    "list": cmd_list,
+    "status": cmd_status,
+    "up": cmd_up,
+    "down": cmd_down,
+}
+
+
+# ---- command line ----------------------------------------------------------
+
+DESCRIPTION = f"""\
+Activate your eligible Azure PIM roles ({DEFAULT_ROLE} by default) on the resource
+groups this repo names, and see what you are eligible for and what is active.
+Uses your az login; every call goes through az rest."""
+
+EPILOG = f"""\
+Examples:
+  pim list                  what you can activate, where, and for how long at most
+  pim status                what is active now, when it ends and the time left
+  pup                       activate {DEFAULT_ROLE} on the config's resource groups
+                            for the policy maximum, justification "{DEFAULT_JUSTIFICATION}"
+  pup --dry-run             show the activation requests, send nothing
+  pup -j "fix deploy" --duration 2h
+  pup --role Owner --subscription {EXAMPLE_SUBSCRIPTION} --rg rg-app-dev
+  pim down                  end the config's resource groups' activations early
+  pim down --dry-run        show the deactivation requests, send nothing
+
+Config:
+  {CONFIG_NAME} at the root of the git repo you run pim from (the folder
+  `git rev-parse --show-toplevel` prints). Flags override it; outside a git
+  repo only flags count.
+
+    role = "{DEFAULT_ROLE}"        # optional, the role pup activates; not Owner,
+                                # UAA or RBAC Admin (pass those with --role)
+    justification = "{DEFAULT_JUSTIFICATION}"       # optional
+
+    [[scope]]                   # one per subscription
+    subscription = "{EXAMPLE_SUBSCRIPTION}"
+    resource_groups = ["rg-app-dev", "rg-data-dev"]
+
+Needs az, logged in (az login). pup is pim up under a shorter name.
+Exit codes: 0 done (up: every resource group asked for is active; down: every
+resource group asked for is inactive); 1 an Azure call failed (up: an activation
+failed, or waits for approval; down: a deactivation failed, or the role is
+active at the subscription, which down leaves alone); 2 usage or config error,
+nothing sent."""
+
+
+def subscription_id(text: str) -> str:
+    """argparse type for --subscription."""
+    if not GUID.match(text.strip()):
+        raise argparse.ArgumentTypeError(
+            f"'{text}' is not a subscription ID: expected one like {EXAMPLE_SUBSCRIPTION} "
+            "(pim list shows yours)")
+    return text.strip().lower()
+
+
+def resource_group_name(text: str) -> str:
+    """argparse type for --rg: a name Azure allows, so no path trick reaches a URL."""
+    name = text.strip()
+    if not is_rg_name(name):
+        raise argparse.ArgumentTypeError(f"'{text}' is not a resource group name Azure allows: {RG_NAME_RULE}")
+    return name
+
+
+def add_scope_flags(parser: argparse.ArgumentParser, verb: str) -> None:
+    parser.add_argument("--role", metavar="NAME",
+                        help=f"the role to {verb} (default: the config's role, else {DEFAULT_ROLE})")
+    parser.add_argument("--subscription", type=subscription_id, metavar="ID",
+                        help="subscription ID (default: the config's)")
+    parser.add_argument("--rg", action="append", type=resource_group_name, metavar="NAME",
+                        help="resource group; repeat for more (default: the config's)")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="print the requests pim would send, and send nothing")
+
+
+class Parsers:
+    """The top-level parser and one per subcommand, kept so the full help can
+    print every subcommand's flags."""
+
+    def __init__(self, up_prog: str) -> None:
+        raw = argparse.RawDescriptionHelpFormatter
+        self.top = argparse.ArgumentParser(prog="pim", description=DESCRIPTION, formatter_class=raw,
+                                           add_help=False)
+        self.top.add_argument("-h", "--help", action="store_true",
+                              help="show this help: every command and flag, with examples")
+        commands = self.top.add_subparsers(dest="command", title="commands")
+        self.sub: dict[str, argparse.ArgumentParser] = {}
+
+        p = commands.add_parser("list",
+                                help="what you are eligible for: role, scope, policy maximum",
+                                description="List your eligible roles in every enabled subscription, with "
+                                "the longest activation each one's policy allows. Roles above "
+                                f"{DEFAULT_ROLE} are flagged; scopes in {CONFIG_NAME} are marked.")
+        p.add_argument("--subscription", type=subscription_id, metavar="ID",
+                       help="only this subscription (default: every enabled subscription az can see)")
+        self.sub["list"] = p
+
+        p = commands.add_parser("status",
+                                help="what is active now: role, scope, end time, time left",
+                                description="Show your active PIM activations, when each ends (in this "
+                                "machine's time zone) and the time left. Permanent assignments are "
+                                "not shown.")
+        p.add_argument("--subscription", type=subscription_id, metavar="ID",
+                       help="only this subscription (default: the config's subscriptions, else every "
+                       "enabled one)")
+        self.sub["status"] = p
+
+        p = commands.add_parser("up", prog=up_prog,
+                                help=f"activate a role ({DEFAULT_ROLE}) on the config's resource groups; "
+                                "also installed as pup",
+                                description=f"Activate a role ({DEFAULT_ROLE} by default) on each resource "
+                                f"group in {CONFIG_NAME}, or on the ones the flags name, for the policy "
+                                "maximum. Already active resource groups are skipped. An eligibility on the "
+                                "whole subscription is activated on the resource group only. Owner, User "
+                                "Access Administrator and Role Based Access Control Administrator are listed "
+                                "if you are eligible, never activated unless --role names one. pup is the "
+                                "same command.")
+        add_scope_flags(p, "activate")
+        p.add_argument("-j", "--justification", metavar="TEXT",
+                       help=f"reason recorded with the activation (default: the config's, else "
+                       f"\"{DEFAULT_JUSTIFICATION}\")")
+        p.add_argument("--duration", type=parse_duration_flag, metavar="DURATION",
+                       help="how long, like 4h, 90m, 1h30m or PT4H (default: the policy maximum; never "
+                       "longer)")
+        self.sub["up"] = p
+
+        p = commands.add_parser("down",
+                                help="end your activations early",
+                                description="Deactivate your active activations of a role on the config's "
+                                "resource groups, or on the ones the flags name, before they expire. Only an "
+                                "activation made at the resource group is ended: one made at the subscription "
+                                "covers every resource group in it, so pim down reports it, leaves it and exits "
+                                "1; end it in the Azure portal. Azure refuses to end an activation less than "
+                                "five minutes old. Nothing active prints \"nothing to deactivate\" and exits 0.")
+        add_scope_flags(p, "deactivate")
+        self.sub["down"] = p
+
+    def full_help(self) -> str:
+        """`pim`, `pim -h` and `pim --help`: the top level, every subcommand
+        with its flags, then the examples and the config."""
+        parts = [self.top.format_help().rstrip()]
+        for name, parser in self.sub.items():
+            title = "pim up (also: pup)" if name == "up" else f"pim {name}"
+            body = "\n".join(f"  {line}" if line else "" for line in parser.format_help().rstrip().splitlines())
+            parts.append(f"{title}\n{body}")
+        parts.append(EPILOG)
+        return "\n\n".join(parts) + "\n"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args_in = list(sys.argv[1:] if argv is None else argv)
+    pup = invoked_as_pup()
+    if pup:
+        args_in = ["up", *args_in]
+    parsers = Parsers(up_prog="pup" if pup else "pim up")
+    args = parsers.top.parse_args(args_in)
+    if args.help or args.command is None:
+        print(parsers.full_help(), end="")
+        return EXIT_OK
+    try:
+        ctx = Context(config=load_config(find_repo_root()), azure=Azure())
+        return COMMANDS[args.command](args, ctx)
+    except PimError as exc:
+        warn(exc.message)
+        return exc.exit_code
+    except KeyboardInterrupt:
+        warn("stopped (Ctrl-C).")
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main())
