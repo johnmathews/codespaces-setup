@@ -177,7 +177,11 @@ from the internet by design, so it is a separate workflow that reports and
 
 ## Shipping
 
-- **Lands by:** pull request (`/sync-claude` squash-merges its own PRs once `ci.yml` is green).
+- **Lands by:** direct push. Work on a branch or worktree, run the local CI set ("Commands" above),
+  merge into `main` locally, and push `main` only when John says it is ready, batching changes into
+  one push. Commits carry `[skip ci]` once the local run has passed, to keep GitHub Actions use down
+  (John's rule since 2026-12-07). The exception is `/sync-claude`, which opens its own PR and
+  squash-merges it once `ci.yml` is green.
 - **Environments:**
   - `~/.claude` on the main machine: `/sync-claude` pulls a merged change into it.
     Check: `bash ~/.claude/scripts/sync-claude.sh --dry-run` (prints "already in sync" when it matches the repo)
