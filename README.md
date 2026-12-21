@@ -360,6 +360,7 @@ The script is idempotent – safe to run multiple times.
 | **Claude skills/commands**  | —        | Personal `/engineering-team`, `/design-system`, `/sitrep` and `issues` skills + `/done`, `/merge-push`, `/prompt` and `/sync-claude` slash commands (and the script `/sync-claude` runs), deployed into `~/.claude` |
 | **GitHub CLI** (`gh`)       | v2.95.0  | GitHub from the terminal; also used as git's credential helper                                                              |
 | **Azure CLI** (`az`)        | v2.68.0  | Azure from the terminal; installed via `uv` (isolated env; works behind the TLS-intercepting proxy)                         |
+| **`pim` / `pup`**           | —        | Activate your eligible Azure PIM roles (Contributor by default) for the resource groups a repo's `.azure-pim.toml` names; `pim list`, `status`, `up`, `down`. Installed on `PATH` by `11-dotfiles.sh`; see [docs/pim.md](docs/pim.md) |
 | **Zsh** + **Oh My Zsh**     | —        | Shell                                                                                                                       |
 | **Powerlevel10k** (lean)    | —        | Zsh theme                                                                                                                   |
 | **zsh-autosuggestions**     | —        | Fish-style suggestions                                                                                                      |
@@ -421,6 +422,8 @@ bin/
                         # `codespaces-update claude` → setup.sh --group claude.
                         # Forwards a group name and NOTHING else — it must never
                         # learn which scripts exist, or it becomes a second STEPS list.
+  pim                   # Azure PIM role activation (stdlib Python); `pup` is a symlink to it.
+                        # Deployed onto PATH by 11-dotfiles.sh; see docs/pim.md
 ci/
   lint-steps.sh         # Assert every scripts/NN-*.sh is wired into setup.sh's STEPS,
                         # and that every --group member is a real entry in STEPS
@@ -432,6 +435,7 @@ ci/
 docs/
   development.md        # CI checks, local lint commands, how to add a step
   issue-labels.md       # Filing and updating issues (GitHub or Linear): label scheme, TL;DR-first body, applying it to a repo
+  pim.md                # pim and pup: Azure PIM activation, config, commands, troubleshooting
 tests/
   setup-resilience/             # The runner's behaviour: failure accounting, timeouts,
                                 # interrupts, the retry pass (headless, in CI)
@@ -441,6 +445,7 @@ tests/
   engineering-team-drift/       # Rule-ownership drift-scan: index can't lie about a rule's home; worktree cmds keep --path-format=absolute (headless, in CI)
   engineering-team-command-links/ # Link-check: the commands' and skills' cross-references into engineering-team and other vendored skills (~/.claude/skills/<name>/...) still resolve (headless, in CI)
   issue-labels/                 # issue_labels.py against a fake gh: apply, check, verify, check-body and check-comment (headless, in CI)
+  pim/                          # bin/pim and pup against a fake az on PATH (headless, in CI)
   design-system-triggering/     # Does the design-system skill's description: fire on the right prompts? (LLM measure on-demand; parsers CI-checked)
 journal/                # Dated development-journal entries
 setup.sh                # Main entry point AND the update path – self-updates its own
@@ -516,6 +521,7 @@ python3 -c "import json; json.load(open('.devcontainer/devcontainer.json'))"
 bash tests/setup-resilience/run.sh       # the runner: failure accounting, timeouts,
                                          # interrupts, the retry pass, the verdict,
                                          # --only/--group selection, the self-update
+python3 tests/pim/run.py                 # bin/pim and pup against a fake az (no Azure login)
 ```
 
 `docs/development.md` lists the skill-related checks too; this block is the setup path only.

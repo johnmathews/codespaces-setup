@@ -113,13 +113,16 @@ else
   fi
 fi
 
-# Put the two helper commands on PATH. Both must be reachable without knowing
-# any file paths — for setup-status that was the whole problem it exists to fix
-# ("what happened during setup?"), and codespaces-update is useless if you have
-# to find the checkout first. Deployed here rather than as their own step
-# because they are dotfile-shaped concerns and this step already runs second, so
-# the commands are available even when later steps fail.
-for helper in setup-status codespaces-update; do
+# Put the helper commands on PATH. All must be reachable without knowing any
+# file paths — for setup-status that was the whole problem it exists to fix
+# ("what happened during setup?"), codespaces-update is useless if you have to
+# find the checkout first, and pim/pup (Azure PIM activation, docs/pim.md) are
+# typed from inside whatever work repo is open. bin/pup is a symlink to pim;
+# `install` copies the target's contents, so pup lands as a real file and pim's
+# argv[0] dispatch still tells the two apart. Deployed here rather than as their
+# own step because they are dotfile-shaped concerns and this step already runs
+# second, so the commands are available even when later steps fail.
+for helper in setup-status codespaces-update pim pup; do
   HELPER_SRC="${REPO_DIR}/bin/${helper}"
   if [[ ! -f "${HELPER_SRC}" ]]; then
     log "WARNING: ${HELPER_SRC} not found; ${helper} not installed."

@@ -155,6 +155,12 @@ jobs:
         # going red on each scheme violation. No network or GitHub login.
         run: python3 tests/issue-labels/run.py
 
+      - name: pim (end-to-end, fake az)
+        # Runs the real bin/pim (and its pup alias) against a fake az on PATH:
+        # list, status, up and down, and their error paths. Stdlib Python on the
+        # runner's python3 (3.11 or newer, for tomllib). No network, no Azure login.
+        run: python3 tests/pim/run.py
+
       - name: design-system scripts (selftest)
         # The skill's gate and preview builder are copied into each project that
         # uses them, so a regression here spreads. Those two are stdlib-only and
