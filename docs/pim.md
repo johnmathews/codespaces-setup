@@ -19,6 +19,9 @@
 - `pim` is one stdlib Python file (3.11 or newer, for `tomllib`). Its `uv`
   shebang runs it on the system Python when that is new enough and fetches one
   otherwise, so nothing else needs installing.
+- The shebang runs `uv` with `--no-config` and `--python >=3.11`, so a work
+  repo's `uv.toml`, `[tool.uv]` settings or `.python-version` can't change which
+  Python runs `pim` or where `uv` downloads from.
 - Put `.azure-pim.toml` in the work repo (section 2), then run `pup`.
 
 ## 2. Config: `.azure-pim.toml`

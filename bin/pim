@@ -1,4 +1,4 @@
-#!/usr/bin/env -S uv run --quiet --script
+#!/usr/bin/env -S uv run --quiet --no-config --python >=3.11 --script
 # /// script
 # requires-python = ">=3.11"
 # dependencies = []
@@ -19,6 +19,9 @@ Why it is built this way:
 - Single file, stdlib only (tomllib needs 3.11). The uv shebang runs it on the
   system Python when that is new enough and fetches one otherwise, because a
   Codespace's base image ships no python3 at all (F5).
+- The shebang passes --no-config and --python >=3.11 because pim runs inside other
+  people's repos: without them uv could take a work repo's uv.toml or [tool.uv]
+  settings (a package index, a Python download mirror) or its .python-version.
 - Listings are made per subscription: a tenant-wide listing is undocumented (F3).
 - "Active" means a PIM activation: a non-null linkedRoleEligibilityScheduleId
   with an endDateTime. assignmentType is not trusted (F4).

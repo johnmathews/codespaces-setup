@@ -320,7 +320,10 @@ def test_bin_files_are_installed_shape(tmp: Path) -> None:
     expect(PUP.is_symlink() and os.readlink(PUP) == "pim", "bin/pup is not a relative symlink to pim")
     expect(PIM.stat().st_mode & 0o777 == 0o755, f"bin/pim mode is {oct(PIM.stat().st_mode & 0o777)}")
     head = PIM.read_text().splitlines()
-    expect(head[0] == "#!/usr/bin/env -S uv run --quiet --script", f"shebang: {head[0]}")
+    # pim runs inside other people's repos: --no-config stops uv reading their uv.toml or
+    # [tool.uv] (an index or Python download mirror), and --python overrides a .python-version.
+    expect(head[0] == "#!/usr/bin/env -S uv run --quiet --no-config --python >=3.11 --script",
+           f"shebang: {head[0]}")
     text = "\n".join(head[:12])
     expect('requires-python = ">=3.11"' in text and "dependencies = []" in text, "PEP 723 block missing")
 

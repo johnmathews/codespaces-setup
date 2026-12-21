@@ -14,6 +14,10 @@ resource roles, Contributor by default, on the resource groups a work repo names
   durations and TOML; Python's stdlib reads TOML (`tomllib`, 3.11+), YAML would need PyYAML.
   `base:ubuntu-24.04` has no `python3` at all (checked with Docker); the shebang fetches one when
   needed. Tests follow the repo's stdlib fake-CLI pattern, not pytest: CI must not need PyPI.
+  The shebang adds `--no-config --python >=3.11` (from a post-commit security review): pim runs
+  inside other people's repos, and uv would otherwise honour their `uv.toml`/`[tool.uv]` (package
+  index, Python download mirror) or `.python-version`. On uv 0.13.16 the repo's `uv.toml` was not
+  read in a test even without the flag; the flags make it independent of uv's version.
 - **Config committed in the work repo** (the user's call, to see if teammates want it).
 - **`pim` is the tool, `pup` the shortcut**: one file, dispatched on argv[0]; `install` copies the
   symlink's target, so `pup` on PATH is a real file.
