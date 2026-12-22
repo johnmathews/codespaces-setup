@@ -17,7 +17,7 @@ units:
 
 - **ID:** W1
 - **Model:** opus
-- **Effort:** default
+- **Effort:** high
 - **Dependencies:** none
 - **Acceptance criteria:** `test_optional_config` passes.
 
@@ -25,6 +25,6 @@ units:
 
 - **ID:** W2
 - **Model:** opus
-- **Effort:** default
+- **Effort:** high
 - **Dependencies:** none
 - **Acceptance criteria:** `test_repo_null` passes.

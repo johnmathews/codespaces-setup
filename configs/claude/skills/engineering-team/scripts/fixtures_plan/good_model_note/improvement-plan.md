@@ -17,7 +17,7 @@ units:
 
 - **ID:** W1
 - **Model:** sonnet (not haiku: the unit edits the eviction path)
-- **Effort:** default
+- **Effort:** medium
 - **Dependencies:** none
 - **Acceptance criteria:** `test_cache_evicts_at_cap` passes.
 
@@ -36,7 +36,7 @@ inherit
 
 ### Effort
 
-default
+high
 
 - **ID:** W2
 - **Dependencies:** W1

@@ -199,10 +199,12 @@ it deliberately excludes as by what it includes.
   Take both from the table in `../references/team-structure.md` §"A unit's model and
   effort come from the plan", by the unit's Size, Risk and acceptance criteria, so fill
   those in first. Write the model as `opus` or `sonnet`, the only two the skill uses;
-  never `fable`. Write the effort as a level (`xhigh`) or `default`. Write `default`
-  out when the table gives it: Phase 3 passes both fields to the dispatch, and a
+  never `fable`, and as the alias, never a version ID. Write the effort as a level
+  (`medium`, `high`, `xhigh`), never `default`: an omitted effort is not one known
+  level, and a release can move it. Phase 3 passes both fields to the dispatch, and a
   missing field reads as a unit nobody decided. `check_plan.py` warns about a unit
-  missing either (W5) and fails a `Model:` other than `opus` or `sonnet` (E9).
+  missing either (W5) or an `Effort:` that is not a level (W7), and fails a `Model:`
+  other than `opus` or `sonnet` (E9).
 - **Findings:** The evaluation report's finding IDs this unit addresses
   (`F3`, `F7`). An implementing subagent reads those findings for the reason
   behind its unit, so a unit that cites none sends it in without one. A unit
@@ -436,7 +438,7 @@ out units to drop, reshape, or reorder.
 ```
 
 **State what the units run on.** In one or two lines, name every unit whose `Model:`
-or `Effort:` differs from `opus` and `default`, with the reason: "W1 and W3 are
+or `Effort:` differs from `opus` and `high`, with the reason: "W1 and W3 are
 small and well specified, so they run on sonnet. W4 touches the migration, so it runs
 on opus at xhigh. The rest run on opus." The user can change any of them, within
 `opus` and `sonnet`. Write a change into the plan before Phase 3 starts.

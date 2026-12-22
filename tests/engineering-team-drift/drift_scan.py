@@ -69,7 +69,9 @@ MODEL_FLOOR_SIG = r"Never go below `sonnet`\.\*\*\s+No dispatch in this skill us
 
 NO_FABLE_SIG = r"Two models, and only two: `opus` and `sonnet`\.\*\*[\s\S]{0,300}Never use `fable`"
 
-SESSION_FLOOR_SIG = r"A session never runs below `sonnet`, never on `fable`, and never on an\s+effort below the default"
+SESSION_FLOOR_SIG = r"A session never runs below `sonnet`, never on `fable`, and never on an\s+effort below `high`"
+EFFORT_NAMED_SIG = r"Name the effort on every dispatch too\.\*\*\s+Pass `effort: high` with `opus`"
+ALIAS_SIG = r"Name the alias, never a version\.\*\*"
 
 UNIT_STEP_UP_SIG = r"a second\s+dispatch of the same unit runs one step up"
 
@@ -96,6 +98,11 @@ SIGNATURES: dict[str, tuple[str, str]] = {
     # The same floor for a whole session started by a hand-over, plus the
     # effort floor. /prompt Step 4 reads its model and effort from this rule.
     "session-model-floor": ("references/team-structure.md", SESSION_FLOOR_SIG),
+    # Every dispatch names its effort as a level: an omitted one is not one
+    # known level, and a model release can move it.
+    "effort-named": ("references/team-structure.md", EFFORT_NAMED_SIG),
+    # Models are named by alias so a release reaches the skill with no edit.
+    "alias-not-version": ("references/team-structure.md", ALIAS_SIG),
     # A unit that failed its review is not retried on the same settings: the
     # second dispatch goes one step up, and Phase 3 and the lane gate point here.
     "unit-step-up": ("references/team-structure.md", UNIT_STEP_UP_SIG),
@@ -507,7 +514,9 @@ def _sig_literal(sig: str) -> str:
         r"\$RUN_DIR.{0,40}never.{0,40}main checkout": "$RUN_DIR lives in the main checkout, never in a worktree",
         MODEL_FLOOR_SIG: "Never go below `sonnet`.** No dispatch in this skill uses the smallest tier",
         NO_FABLE_SIG: "Two models, and only two: `opus` and `sonnet`.** Never use `fable`",
-        SESSION_FLOOR_SIG: "A session never runs below `sonnet`, never on `fable`, and never on an effort below the default",
+        SESSION_FLOOR_SIG: "A session never runs below `sonnet`, never on `fable`, and never on an effort below `high`",
+        EFFORT_NAMED_SIG: "Name the effort on every dispatch too.** Pass `effort: high` with `opus`",
+        ALIAS_SIG: "Name the alias, never a version.**",
         UNIT_STEP_UP_SIG: "a second dispatch of the same unit runs one step up",
     }
     return samples.get(sig, sig.replace("\\", ""))

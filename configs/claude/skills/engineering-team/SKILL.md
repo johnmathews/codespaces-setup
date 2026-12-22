@@ -174,7 +174,7 @@ goal: "Make the billing pages fast and correct again."   # one sentence; every s
 done_when: "All plan units merged to main with CI green; docs updated"   # the definition of done: plain-words items, split by ;
 tracking_issue: "ENG-212"  # optional: the issue that tracks this run's work (the issues skill, references/issues.md §10)
 units:                    # mirrors the improvement plan's frontmatter; absent until Phase 2
-  - { id: W1, status: done, model: sonnet, effort: default, attempts: 1 }
+  - { id: W1, status: done, model: sonnet, effort: medium, attempts: 1 }
   - { id: W2, status: in-progress }
   - { id: W3, status: pending }        # pending | in-progress | done | abandoned
 ```

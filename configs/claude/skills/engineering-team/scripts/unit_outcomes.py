@@ -6,7 +6,7 @@ model and an effort level from a table, and that table is a judgement. This
 script reads the record that tests it. When a unit finishes, Phase 3 writes
 three fields into its `run.yaml` entry:
 
-    - { id: W2, status: done, model: sonnet, effort: default, attempts: 2 }
+    - { id: W2, status: done, model: sonnet, effort: medium, attempts: 2 }
 
 `model:` and `effort:` are those of the unit's FIRST attempt, and `attempts:`
 is the number of attempts it took (a dispatch, or the lead doing the unit
@@ -30,6 +30,14 @@ Give it the main checkout, the `.engineering-team` directory, the `runs`
 directory, one run directory or one `run.yaml`. With no argument it uses the
 current directory.
 
+`--since YYYY-MM-DD` reads only the runs started on or after that date, taken
+from the timestamp in the run's ID (`manual-20261222T090524Z`). `model:` holds
+the alias, and an alias moves to each new release, so this is how to count one
+release apart from the one before it: give the date the new model arrived. A
+run whose ID carries no timestamp is left out, and the coverage line says how
+many. Older records say `effort: default`, which the skill has retired: the
+level that ran is not known, so those rows stay apart from the named levels.
+
 It is a report, not a gate: it exits 0 whatever the numbers say, and 2 when it
 finds no run directory to read. A unit whose `attempts:` is not a whole number
 is counted as carrying no record (`check_run.py` E8 is the gate for that).
@@ -38,15 +46,18 @@ Stdlib-only, and it reuses `check_run.py`'s parser so the two never disagree
 about what a unit line says.
 
 Usage:
-    python3 unit_outcomes.py [DIR]
+    python3 unit_outcomes.py [--since YYYY-MM-DD] [DIR]
     python3 unit_outcomes.py --selftest
 """
 
 from __future__ import annotations
 
+import argparse
 import contextlib
+import datetime
 import io
 import pathlib
+import re
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -55,6 +66,20 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from check_run import RunFile  # the sibling module, found through the line above
 
 FINISHED = ("done", "abandoned")
+RUN_DATE_RE = re.compile(r"(\d{8})T\d{6}Z")
+
+
+def run_date(path: pathlib.Path) -> datetime.date | None:
+    """The date in a run's ID, from its directory name: manual-20261222T090524Z."""
+    m = RUN_DATE_RE.search(path.parent.name)
+    return datetime.datetime.strptime(m.group(1), "%Y%m%d").date() if m else None
+
+
+def since(run_files: list[pathlib.Path], day: datetime.date) -> tuple[list[pathlib.Path], int]:
+    """The runs started on or after `day`, and how many carry no date to judge."""
+    kept = [f for f in run_files if (d := run_date(f)) is not None and d >= day]
+    undated = sum(run_date(f) is None for f in run_files)
+    return kept, undated
 
 
 @dataclass
@@ -203,6 +228,28 @@ def selftest() -> int:
             codes = (main([str(root)]), main([str(root / "nowhere")]))
         expect(codes == (0, 2), f"exit 0 with runs, 2 with none: {codes}")
 
+        dated = root / "dated" / ".engineering-team" / "runs"
+        for name in ("manual-20261210T080000Z", "manual-20261222T090524Z", "handwritten"):
+            (dated / name).mkdir(parents=True)
+            (dated / name / "run.yaml").write_text(
+                f"run: {name}\nphase: complete\nscope: full\nunits:\n"
+                "  - { id: W1, status: done, model: sonnet, effort: medium, attempts: 1 }\n", encoding="utf-8")
+        files = find_runs(dated.parent.parent)
+        expect(run_date(files[0]) is None and run_date(files[2]) == datetime.date(2026, 12, 22),
+               f"run_date: none for an undated ID, the date for a timestamped one: {[run_date(f) for f in files]}")
+        kept, undated = since(files, datetime.date(2026, 12, 22))
+        expect([f.parent.name for f in kept] == ["manual-20261222T090524Z"] and undated == 1,
+               f"since: an earlier run and an undated one are left out: {[f.parent.name for f in kept]}, {undated}")
+        kept, _ = since(files, datetime.date(2026, 12, 10))
+        expect(len(kept) == 2, "since: the boundary day is included")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["--since", "2026-12-22", str(dated.parent.parent)])
+        expect(code == 0 and "1 run(s) read" in out.getvalue() and "1 with no date" in out.getvalue(),
+               f"main --since: one run read, the undated one reported:\n{out.getvalue()}")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            expect(main(["--since", "22-12-2026", str(root)]) == 2, "main: a malformed date exits 2")
+
     for what in failed:
         print(f"FAIL {what}")
     if failed:
@@ -213,17 +260,28 @@ def selftest() -> int:
 
 
 def main(argv: list[str]) -> int:
-    if argv == ["--selftest"]:
-        return selftest()
-    if len(argv) > 1 or (argv and argv[0].startswith("-")):
-        print(__doc__)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("dir", nargs="?", default=None)
+    ap.add_argument("--since", metavar="YYYY-MM-DD", type=datetime.date.fromisoformat,
+                    help="only runs whose ID timestamp is on or after this date")
+    ap.add_argument("--selftest", action="store_true")
+    try:
+        args = ap.parse_args(argv)
+    except SystemExit:
         return 2
-    start = pathlib.Path(argv[0]) if argv else pathlib.Path.cwd()
+    if args.selftest:
+        return selftest()
+    start = pathlib.Path(args.dir) if args.dir else pathlib.Path.cwd()
     run_files = find_runs(start)
     if not run_files:
         print(f"No run.yaml found under {start} (looked in .engineering-team/runs/, runs/ and the directory itself).")
         return 2
+    undated = 0
+    if args.since:
+        run_files, undated = since(run_files, args.since)
     print(render(tally(run_files)))
+    if args.since:
+        print(f"Since {args.since}: runs started earlier left out" + (f", and {undated} with no date in the ID." if undated else "."))
     return 0
 
 

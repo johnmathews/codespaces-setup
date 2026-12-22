@@ -1,6 +1,6 @@
 # Model and effort per plan unit
 
-**Status:** active. **Last updated:** 2026-12-13. **Last verified:** 2026-12-13 (the sync-claude test registered the hook; `check_plan.py`, `check_run.py`, `model_usage.py`, `unit_outcomes.py` and `block-fable.py` selftests and the drift scan executed; the hook deployed into a scratch HOME and refused a Fable dispatch; no live session has yet hit the hook).
+**Status:** active. **Last updated:** 2026-12-22. **Last verified:** 2026-12-22 (`check_plan.py` and `unit_outcomes.py` selftests and the drift scan executed; the effort levels observed in this machine's subagent transcripts; no live run has yet used the explicit levels).
 
 > Purpose
 >
@@ -42,13 +42,41 @@ says so at activation and suggests `/model opus`.
 
 | The unit | Model | Effort |
 | --- | --- | --- |
-| Size S, Risk below High, with acceptance criteria | `sonnet` | `default` |
+| Size S, Risk below High, with acceptance criteria | `sonnet` | `medium` |
 | Risk High, whatever its size | `opus` | `xhigh` |
-| Anything else | `opus` | `default` |
+| Anything else | `opus` | `high` |
 
 Phase 2 writes both fields into every unit. The plan gate names each unit that
-differs from `opus` and `default`, and the user can change any of them, within
+differs from `opus` and `high`, and the user can change any of them, within
 `opus` and `sonnet`, before work starts.
+
+### 3.1 Levels are written down, never `default`
+
+Until 2026-12-22 the table said `default`, and the dispatch left `effort` out.
+An omitted effort turned out not to be one known level. In this machine's
+subagent transcripts for the ten days before:
+
+| Dispatch with no `effort` | Lead session's effort | Ran at |
+| --- | --- | --- |
+| `sonnet` (110 agents) | any | medium, every time |
+| `opus` (272 agents) | high | high |
+| `opus` (107 agents) | high | medium |
+
+A model release can also move the default: Sonnet 5.6 dropped its API default
+from high to medium. So every dispatch and every start command now names a
+level. `sonnet` units keep `medium`, the level they already ran at, where 30 of
+32 recorded units passed review first time. `opus` gets `high`. A plan or a
+record that still says `default` reads as `high` on `opus` and `medium` on
+`sonnet`.
+
+### 3.2 Aliases, never versions
+
+Every model is named by alias (`opus`, `sonnet`). The alias moves to each new
+release by itself, so the skill gets the improved model with no edit. A version
+ID such as `claude-opus-5-5` stays on the old model. The same holds outside the
+skill: the triggering evals default to `--model opus`, and `~/.claude/settings.json`
+keeps no per-version `modelSettings` entry. The global `effortLevel` covers
+every model.
 
 ## 4. After a failed review
 
@@ -65,7 +93,7 @@ attempt and the number of attempts. An attempt is one dispatch, or the lead
 doing the unit itself (`model: lead`):
 
 ```yaml
-- { id: W2, status: done, model: sonnet, effort: default, attempts: 2 }
+- { id: W2, status: done, model: sonnet, effort: medium, attempts: 2 }
 ```
 
 `unit_outcomes.py` reads every run of a project:
@@ -79,6 +107,17 @@ opus    xhigh    2      2 (100%)    0        0
 
 5 run(s) read; 17 finished unit(s) with a record, 3 without.
 ```
+
+`--since YYYY-MM-DD` reads only runs started on or after that date, taken from
+the run ID's timestamp. `model:` holds the alias, which moves to each release,
+so this is how to count one release apart from the one before it:
+
+```console
+$ python3 ~/.claude/skills/engineering-team/scripts/unit_outcomes.py --since 2026-12-22 .
+```
+
+Records from before 2026-12-22 say `effort: default`. Those rows stay apart from
+the named levels, because the level that ran is not known.
 
 The numbers above are an example. The percentage is the first-time share of
 the units that were completed. A low share on one row is the evidence for
@@ -99,10 +138,12 @@ Two things the count leaves out:
 | `check_plan.py` W5 | A unit with no `Model:` or no `Effort:` field |
 | `check_plan.py` E9 | A `Model:` whose first word names `haiku` or `fable`. Fenced code is skipped, and a table with one row per unit is not read |
 | `check_plan.py` W6 | A `Model:` that names neither `opus` nor `sonnet` (nor the retired `inherit`). A warning, because the parser also reads prose lines that begin "Model:" |
+| `check_plan.py` W7 | An `Effort:` that is not a level of `medium` or above, `default` included |
+| `check_plan.py` W8 | A `Model:` written as a version ID (`claude-opus-5-5`) instead of the alias |
 | `check_run.py` E8 | An `attempts:` that is not a whole number of 1 or more |
 | `model_usage.py` | Run by hand: fails when any agent, or the lead, ran on Fable or below the floor |
 | `block-fable.py` hook | Refuses an Agent or Workflow call that names Fable, and a `claude` start command with `--model fable` |
-| Drift scan `no-fable`, `model-floor`, `unit-step-up` | The two-model rule, the floor or the step-up rule leaving `team-structure.md` |
+| Drift scan `no-fable`, `model-floor`, `unit-step-up`, `effort-named`, `alias-not-version` | The two-model rule, the floor, the step-up rule, the named-effort rule or the alias rule leaving `team-structure.md` |
 
 ## 7. The hook
 

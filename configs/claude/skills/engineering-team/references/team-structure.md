@@ -128,11 +128,26 @@ or session start that names Fable. That hook is the backstop, not the rule.
 where this section gives that. Never omit `model` to inherit. An agent that
 inherits runs on the lead's model, and the lead may run on Fable (a user
 default, or a `/model` change), so inheriting is the one path Fable has to a
-subagent. Effort works the other way: omit `effort` unless this section names
-a level, and the agent runs at its usual effort. Four dispatches go down to
-`sonnet`: each is bounded or mechanical, or its output is checked again
-before anything rests on it. A unit at High risk goes up to `xhigh`. A second
-dispatch of a unit that failed its review goes one step up.
+subagent. Four dispatches go down to `sonnet`: each is bounded or mechanical,
+or its output is checked again before anything rests on it. A unit at High
+risk goes up to `xhigh`. A second dispatch of a unit that failed its review
+goes one step up.
+
+**Name the effort on every dispatch too.** Pass `effort: high` with `opus` and
+`effort: medium` with `sonnet`, unless a table below gives another level. An
+omitted effort is not one known level. On 2026-12-22 the transcripts on this
+machine showed `sonnet` agents with no effort running at medium every time,
+and `opus` agents running at the lead's level or at medium. A new model
+release can also move the default (Sonnet 5.6 dropped it from high to medium
+in the API). A level that is written down stays the same across releases, and
+the record of what ran means something. Where a tool takes no `effort`, such
+as a Workflow `agent()` whose options don't list it, leave it out.
+
+**Name the alias, never a version.** `opus` and `sonnet` move to each new
+release by themselves, so the skill gets an improved model with no edit. A
+version ID such as `claude-opus-5-5` stays on the old model until someone
+edits it. That holds for dispatches, start commands, settings files and test
+defaults alike.
 
 **If the lead itself runs on Fable, say so once.** The system prompt names
 the session's model. Tell the user at activation, in one line, and suggest
@@ -182,20 +197,25 @@ Phase 3 passes them to the dispatch.
 
 | The unit | `Model:` | `Effort:` |
 | --- | --- | --- |
-| Size S, Risk below High, and it has acceptance criteria | `sonnet` | `default` |
+| Size S, Risk below High, and it has acceptance criteria | `sonnet` | `medium` |
 | Risk High, whatever its size | `opus` | `xhigh` |
-| Anything else | `opus` | `default` |
+| Anything else | `opus` | `high` |
 
 - **High risk** means auth, migrations, persistent state, hot paths or a
   public API, where a wrong change costs the most and is the hardest to
   undo. Those units are few, so the higher effort costs little.
 - **Every unit names its model**, so a later session on another model
   dispatches it on the same one.
-- **`inherit` is retired.** A plan written before this rule may say
-  `inherit`: read it as `opus`. **`default`** means the dispatch omits
-  `effort`.
-- **No unit gets an effort below `default`.** `scripts/check_plan.py` fails
-  a `Model:` other than `opus`, `sonnet` or the retired `inherit` (E9).
+- **`medium` on `sonnet`** is the level those units already ran at when the
+  dispatch left effort out, and 30 of the 32 recorded by 2026-12-22 passed
+  their review first time. Writing it down keeps it there when a release
+  moves the default.
+- **`inherit` and `default` are retired.** A plan written before these rules
+  may say `inherit`: read it as `opus`. It may say `Effort: default`: read it
+  as `high` on `opus` and `medium` on `sonnet`.
+- **No unit gets an effort below `medium`.** `scripts/check_plan.py` fails
+  a `Model:` other than `opus`, `sonnet` or the retired `inherit` (E9), and
+  warns on an `Effort:` that is not a level (W7).
 
 Pass the effort as the Agent tool's `effort` value. The tool sets it only
 when a skill asks for a level, and this section is that ask.
@@ -210,7 +230,7 @@ review's findings:
 
 | The first dispatch ran on | The second runs on |
 | --- | --- |
-| `sonnet`, at any effort | `opus`, `default` effort |
+| `sonnet`, at any effort | `opus` at `high` |
 | `opus` below `xhigh` | `opus` at `xhigh` |
 | `opus` at `xhigh` | the same settings: no step is left |
 
@@ -239,9 +259,9 @@ covers one dispatch. This section covers a whole session.
 | The new session starts with | Model | Effort |
 | --- | --- | --- |
 | Phase 1 synthesis or Phase 2 planning | `opus` | `xhigh` |
-| The coordinator role | `opus` | the default |
-| Only units sized S, each with risk below High and with acceptance criteria | `sonnet` | the default |
-| Anything else | `opus` | the default |
+| The coordinator role | `opus` | `high` |
+| Only units sized S, each with risk below High and with acceptance criteria | `sonnet` | `high` |
+| Anything else | `opus` | `high` |
 
 - **`opus` at `xhigh`** goes to synthesis and planning. The plan is a
   judgement every unit and lane rests on, and those sessions decide far more
@@ -251,7 +271,10 @@ covers one dispatch. This section covers a whole session.
   session to `opus`.
 - **Never `--model default`.** It picks up the user's default model, which
   may be Fable. Every start command names `opus` or `sonnet`.
-- **"The default" effort** means the start command carries no `--effort`.
+- **Every start command carries `--effort`.** Leaving it out gives the
+  user's settings or the model's default, and either can change under the
+  session. A `sonnet` session gets `high`, above a `sonnet` unit's `medium`,
+  because a session follows the whole skill and a unit only its spec.
 
 **Read the values off the CLI.** `claude --help` lists the model aliases and
 the effort levels. At the time of writing the levels are `low`, `medium`,
@@ -259,7 +282,7 @@ the effort levels. At the time of writing the levels are `low`, `medium`,
 the user. Never fall back to `default` or to another model.
 
 **A session never runs below `sonnet`, never on `fable`, and never on an
-effort below the default.** A session follows the whole skill, and a smaller
+effort below `high`.** A session follows the whole skill, and a smaller
 model or a lower effort saves little against the cost of a missed rule.
 
 **The user's word beats the table**, within `opus` and `sonnet`. A model or

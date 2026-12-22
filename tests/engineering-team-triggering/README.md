@@ -82,12 +82,14 @@ edit, so a later change can only be attributed to the edit.
    edit moved — restore it or re-baseline deliberately (and update `baseline.md`
    with the reason).
 
-The committed defaults (`--model claude-opus-4-8 --runs 5`) are chosen to
-**reproduce `baseline.md`** — Opus is the model that actually routes in this
-Claude Code, and five runs damps the near-miss noise. Under this method the
-choice of model is not load-bearing for the *current* description: Sonnet 5
-scores identically (both 18/18 — see `baseline.md`), so `--model
-claude-sonnet-5` is a fine cheaper option. That agreement is a property of a
+The committed defaults (`--model opus --runs 5`) name the **alias**, never a
+version, so the eval always measures the Opus release that routes in this Claude
+Code today, and a new release needs no edit here. The flip side is that
+`baseline.md` belongs to the release it was recorded on (it names it). When the
+alias moves to a new release, re-run and update `baseline.md` if the result
+changed. Under this method the choice of model is not load-bearing for the
+*current* description: Sonnet scored identically (both 18/18, see `baseline.md`),
+so `--model sonnet` is a fine cheaper option. That agreement is a property of a
 description this decisive; a weaker future description may split the two models,
 so re-baseline on the model you intend to compare against.
 

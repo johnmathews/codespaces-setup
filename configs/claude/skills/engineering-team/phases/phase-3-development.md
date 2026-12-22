@@ -346,8 +346,9 @@ investigate the unit competently and then be unable to change a single file. See
 
 **The unit's plan fields say what it runs on.** Pass the unit's `Model:` and
 `Effort:` to the dispatch. Always pass `model`, even when it matches this session's:
-an omitted model inherits the lead's, which may be Fable. `default` means omit
-`effort`. An older plan's `inherit` means `opus`. The fields come from the table in
+an omitted model inherits the lead's, which may be Fable. Always pass `effort` too:
+an omitted effort is not one known level. An older plan's `inherit` means `opus`, and
+its `Effort: default` means `high` on `opus` and `medium` on `sonnet`. The fields come from the table in
 "Choosing a model" in `../references/team-structure.md`: a unit sized S, with risk
 below High and with acceptance criteria, goes to `sonnet`, never below it; a unit at
 High risk goes to `opus` at `xhigh`; every other unit goes to `opus`. No unit runs on
@@ -491,7 +492,7 @@ unit back.
 
 **Record what the unit ran on.** When a unit is done or abandoned, its `run.yaml`
 entry gains the model and effort of its first attempt and the number of attempts:
-`{ id: W2, status: done, model: sonnet, effort: default, attempts: 2 }`.
+`{ id: W2, status: done, model: sonnet, effort: medium, attempts: 2 }`.
 
 - **An attempt** is one dispatch of the unit, or the lead implementing it itself. A
   fix the lead makes after a review is not an attempt.

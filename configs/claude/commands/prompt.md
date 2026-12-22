@@ -155,8 +155,8 @@ sessions at once and tells them apart by this name, so don't reuse the current s
 **Choose the new session's model and effort.** The start command names both. In an engineering-team
 run, take them from the table in
 `~/.claude/skills/engineering-team/references/team-structure.md` §"Choosing a model and effort for
-a session", by the work the new session starts with. Otherwise use `--model opus` and no
-`--effort`. A model or effort the user named for this hand-over beats both, within `opus` and
+a session", by the work the new session starts with. Otherwise use `--model opus --effort high`.
+Name the alias, never a version ID, so the session runs on the current release. A model or effort the user named for this hand-over beats both, within `opus` and
 `sonnet`. Never use `--model default`, which picks up the user's default model and may be Fable,
 and never `fable`: a hook refuses a start command that names it.
 
@@ -203,7 +203,8 @@ starting one is the user's decision. Lane hand-offs (Step 4b) never use this ste
      arrives as plain text and loads nothing, so don't hand over that way.
    - **Keep `--bg` and the prompt last.** `--remote-control` takes an optional name of its own. A
      prompt placed straight after it is taken as that name, and the session starts with no prompt.
-   - **Leave `--effort` out** when Step 4 chose the default effort.
+   - **Always pass `--effort`** with the level Step 4 chose. Without it the session gets the
+     user's settings or the model's default, and either can change with a release.
    - **Shell-quote** the path, the name and the prompt.
 4. **Check that it started.** The command prints `backgrounded · <id> · <session name>`.
    - If that line ends `(idle — send a prompt to start)`, the prompt did not arrive. Stop the
@@ -248,9 +249,8 @@ Show the result in this order, so the last thing on screen is the answer to "can
    cd "<absolute worktree or checkout path>" && claude --dangerously-skip-permissions --model <model> --effort <level> --remote-control --name "<session name>"
    ```
 
-   Use the model and effort from Step 4, and leave `--effort` out when it chose the default
-   effort. When either differs from `--model opus` with no effort, say why in one line under
-   the block. Show this command; don't run it (Step 4c is the one case where this session starts
+   Use the model and effort from Step 4, and always pass `--effort`. When either differs from
+   `--model opus --effort high`, say why in one line under the block. Show this command; don't run it (Step 4c is the one case where this session starts
    the new one). Start a fresh session with it rather than offering an already-open IDE or desktop
    session as an equivalent: `/rename` changes the name, not the remote-control or permission
    settings.

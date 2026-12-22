@@ -27,8 +27,11 @@ Same two gate-design rules as the sibling gates:
    calls that "suspicious", not invalid), a `run.yaml` that is merely behind
    the plan rather than contradicting it, and a unit section with no
    **Acceptance criteria** (W3) or **Dependencies** (W4) field, and one with
-   no **Model** or **Effort** field (W5), or whose `Model:` names neither
-   `opus` nor `sonnet` (W6). Those are the exception to "prose
+   no **Model** or **Effort** field (W5), whose `Model:` names neither
+   `opus` nor `sonnet` (W6), whose `Effort:` is not a level of `medium` or
+   above (W7: `default` is retired, because an omitted effort is not one known
+   level), or whose `Model:` is a version ID instead of the alias (W8: a
+   version stays on the old model when a new one ships). Those are the exception to "prose
    fields are not checked" because Phase 3 acts on them mechanically: it
    checks a unit's dependencies before dispatching it, quotes its acceptance
    criteria to the subagent and reviews against them, and passes its model
@@ -86,6 +89,10 @@ FENCE_RE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", re.M | re.S)
 FORBIDDEN_RE = re.compile(r"haiku|fable", re.I)
 # The models a unit may name. `inherit` is retired and read as opus.
 ALLOWED_RE = re.compile(r"^(?:claude-)?(?:opus|sonnet|inherit)\b", re.I)
+# The effort levels a unit may name: `medium` is the floor. `default` is retired.
+EFFORT_RE = re.compile(r"^(?:medium|high|xhigh|max)$", re.I)
+# A model named by version ("claude-opus-5-5", "sonnet-5-6") instead of alias.
+VERSION_RE = re.compile(r"^(?:claude-\S+|(?:opus|sonnet)-\d\S*)$", re.I)
 
 
 def field_values(section: str, label: str) -> list[str]:
@@ -292,7 +299,18 @@ def check(plan_dir: pathlib.Path) -> tuple[list[str], list[str]]:
         models = field_values(section, "model")
         if not models or not field_values(section, "effort"):
             warn("W5", None, f"{uid} has no `Model:` or no `Effort:` field — write \"opus\" or \"sonnet\", and "
-                 "\"default\" when the table gives it; Phase 3 passes both to the dispatch")
+                 "a level such as \"high\"; Phase 3 passes both to the dispatch")
+        # W7 — the effort must be a level Phase 3 can pass. Like W6, a prose
+        # line is fine as long as one value names a level.
+        efforts = field_values(section, "effort")
+        if efforts and not any(EFFORT_RE.match(first_word(v)) for v in efforts):
+            warn("W7", None, f"{uid} `Effort:` is not a level ({', '.join(first_word(v) for v in efforts)}) — "
+                 "write medium, high or xhigh; `default` is retired because an omitted effort is not one known level")
+        # W8 — a version ID pins the unit to an old model once a new one ships.
+        for word in (first_word(v) for v in models):
+            if VERSION_RE.match(word) and not FORBIDDEN_RE.search(word):
+                warn("W8", None, f"{uid} `Model:` names a version ({word}) — write the alias, opus or sonnet, "
+                     "so the unit runs on the current release")
         # E9 — the values that are always wrong: haiku and fable. Only the
         # value's first word counts, so a note that mentions one ("sonnet, not
         # haiku") does not fail an honest plan.
@@ -342,6 +360,9 @@ def run(plan_dir: pathlib.Path) -> int:
     return 0
 
 
+FIELD_WARNINGS = {"W3", "W4", "W5", "W6", "W7", "W8"}
+
+
 def selftest() -> int:
     """Every hard failure and warning has a fixture that raises it, plus a good
     plan that must stay green. A gate whose tests are one happy path passes
@@ -360,10 +381,10 @@ def selftest() -> int:
             if errors:
                 print(f"FAIL {name}: expected green, got {sorted(codes)}")
                 failed += 1
-            elif warn_codes & {"W3", "W4", "W5", "W6"}:
+            elif warn_codes & FIELD_WARNINGS:
                 # Every good plan writes these fields, in one form or another,
-                # so a W3-W6 here is the field check misreading a real field.
-                print(f"FAIL {name}: false field warning {sorted(warn_codes & {'W3', 'W4', 'W5', 'W6'})}")
+                # so a field warning here is the check misreading a real field.
+                print(f"FAIL {name}: false field warning {sorted(warn_codes & FIELD_WARNINGS)}")
                 failed += 1
             else:
                 print(f"ok   {name}: green ({sorted(warn_codes) or 'no warnings'})")

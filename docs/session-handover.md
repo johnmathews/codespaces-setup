@@ -44,10 +44,13 @@ When a session hands over to a new one, it starts the new session itself in the 
 
 ## 4. Model and effort
 
-The start command names a model and, where the rule says so, an effort. The
-table in `team-structure.md` gives `opus` to synthesis, planning, the
-coordinator and everything else, and `sonnet` to a session with only small
-units. It never uses `--model default`, which picks up the user's default model
+The start command names a model and an effort, both always. The table in
+`team-structure.md` gives `opus` at `xhigh` to synthesis and planning, `opus` at
+`high` to the coordinator and everything else, and `sonnet` at `high` to a
+session with only small units. The effort is never left out: without it the
+session gets the user's settings or the model's default, and a release can move
+the default (Sonnet 5.6 dropped it from high to medium). The model is the alias,
+never a version ID, so each new release is picked up with no edit. It never uses `--model default`, which picks up the user's default model
 and may be Fable, and never Fable itself: a hook refuses a start command that
 names it ([unit-model-effort.md](unit-model-effort.md) §7). A model or effort
 the user names, within `opus` and `sonnet`, beats the table. Inside the

@@ -22,7 +22,7 @@ session's Claude Code auth, so no separate API key is needed).
 Usage:
     python3 run.py                     # defaults reproduce baseline.md
     python3 run.py --json out.json     # also dump the full result JSON
-    python3 run.py --model claude-sonnet-5 --runs 3   # cheaper, noisier
+    python3 run.py --model sonnet --runs 3   # cheaper, noisier
 """
 
 from __future__ import annotations
@@ -260,8 +260,8 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--selftest", action="store_true",
                     help="run headless parser + eval-set checks only (no claude calls); for CI")
-    ap.add_argument("--model", default="claude-opus-5-5",
-                    help="router model (default: the model that routes in this Claude Code)")
+    ap.add_argument("--model", default="opus",
+                    help="router model, as an alias so it follows each release (default: opus, the model that routes in this Claude Code)")
     ap.add_argument("--runs", type=int, default=5, help="runs per prompt")
     ap.add_argument("--threshold", type=float, default=0.5)
     ap.add_argument("--workers", type=int, default=8)

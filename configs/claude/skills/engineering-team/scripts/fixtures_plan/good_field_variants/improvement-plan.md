@@ -18,7 +18,7 @@ units:
 ID: W1
 Depends on: nothing
 Model: opus
-Effort: default
+Effort: high
 
 ### Acceptance criteria
 
