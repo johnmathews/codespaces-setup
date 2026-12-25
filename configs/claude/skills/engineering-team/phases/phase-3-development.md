@@ -101,7 +101,8 @@ different from a working one.
 - **Run the integration gate whenever the set of gate-passing lanes changes** —
   including after a resubmit, not only at the end. Create your own throwaway
   worktree `eng-<plan>-integration`, merge every passing lane branch into it,
-  and run the full suite, build, and lint. Green greenlights the merges to the
+  and run the full suite (the browser suite only as "Which tests to run, and when"
+  says), build, and lint. Green greenlights the merges to the
   user in the recorded order; red attributes the failure to a seam and `ADVISE`s
   the owning lane. The tree is a **probe, never merged** — delete and rebuild it
   freely (`../references/coordination-protocol.md` §4).
@@ -118,7 +119,7 @@ prevent — a unit "reported complete" in chat is invisible to every later run.
   first subagent for that unit (or, if you handle it yourself,
   immediately before the first edit) → `status: in-progress`.
 - Announce "W<n> done: <title>" AFTER your lead-engineer review step
-  passes and the full test suite is green → `status: done`.
+  passes and the unit's checks are green (§"Which tests to run, and when") → `status: done`.
 - Announce "W<n> abandoned: <reason>" instead of "done" if the unit
   cannot complete in this session → `status: abandoned` with `why:`. File
   it as an issue and add `issue: <n>` to the unit, unless the user dropped
@@ -243,7 +244,7 @@ observation. Three rules keep it honest:
    behavior.
 3. **Code:** Implement the change to make the tests pass. Keep changes minimal —
    make the tests green, nothing more.
-4. **Verify:** Run the **full** test suite. All tests must pass before moving to the next unit.
+4. **Verify:** Run the checks for what the unit changed. All must pass before moving to the next unit.
 
 **Bug fix work units** (the work unit fixes a bug found during evaluation or triage):
 1. **Reproduce:** Write a failing test that reproduces the exact bug, and **run it
@@ -252,7 +253,7 @@ observation. Three rules keep it honest:
    the bug existed — and a [SUSPECTED] finding that turns out to have been a
    misreading is exactly what this catches, at the cheapest possible moment.
 2. **Fix:** Implement the minimal code change to make the test pass.
-3. **Verify:** Run the **full** test suite to confirm no regressions.
+3. **Verify:** Run the checks for what the unit changed, to confirm no regressions.
 
 **State-transforming work units** (DB migrations, data backfills, file-format
 upgrades — anything that reshapes existing persistent data):
@@ -322,16 +323,27 @@ Automatically detect the project's test framework(s):
 - Look for `Makefile` with test target → make test
 - Multiple test runners may coexist (e.g., Python backend + JS frontend)
 
-Run the full test suite after each work unit completes. If tests fail, fix before proceeding.
+### Which tests to run, and when
 
-When running the final test suite after all work units are complete, generate an HTML coverage
-report. This is the only time an HTML report is generated (Phase 1 only records the percentage):
+**After each work unit, run the checks for what it changed.** If one fails, fix it before proceeding.
+
+- **What to run:** the unit and API tests, lint and types of each part the unit touched, with CI's own
+  commands, coverage included. Of the browser suite, run only the specs for the screens that changed.
+- **What CI runs:** the full browser suite. Read its result before calling the change shipped.
+- **When CI does not run on every push,** or there is no CI, nothing else will run the rest: run
+  every suite locally before the push.
+- **One full suite at a time.** Several sessions share the machine, so only one runs a full suite.
+
+The user set this on 2026-12-25 (policy TE-17). A project's own rule in `CLAUDE.md` wins.
+
+The one full suite run after all work units are complete is `/done`'s, in Phase 4. Do not add another
+here. That run generates the HTML coverage report (Phase 1 only records the percentage):
 - **Python (pytest):** `coverage run -m pytest && coverage html` → `htmlcov/`
 - **JS/TS:** `npx c8 --reporter=html` or `nyc --reporter=html`
 - **Go:** `go test -coverprofile=coverage.out ./... && go tool cover -html=coverage.out -o coverage.html`
 - **Rust:** `cargo tarpaulin --out html`
 
-Include the final coverage percentage in the report alongside the Phase 1 baseline for comparison.
+Include that coverage percentage in the run's summary alongside the Phase 1 baseline for comparison.
 
 ### Implementation
 

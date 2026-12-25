@@ -124,8 +124,11 @@ on a protected repo the push is rejected anyway. The merge happens on the platfo
    - A required check stuck at "Expected — Waiting for status" is almost certainly a
      path-filtered workflow that never started — a repo config bug, not something to wait out.
      See "Making a check required" in the engineering-team skill's `references/worktree.md`.
-4. **Ask the user for explicit confirmation before merging.** Do not proceed without a clear
-   "yes". Merge is the irreversible step; a green PR is a fact about the PR, not permission.
+4. **Ask the user for explicit confirmation before merging,** unless the project's `Who merges:`
+   line says the agent does and none of its exceptions apply
+   (`~/.claude/skills/engineering-team/references/shipping.md` §1.1). Without that line, do not
+   proceed without a clear "yes". Merge is the irreversible step; a green PR is a fact about the
+   PR, not permission.
 5. **Merge:** `gh pr merge <pr> --squash` (match the repo's rules — some require rebase; if the
    repo forbids squash, use what it allows). Add `--admin` **only** when the user says to: a
    solo author on a repo requiring last-push-approval cannot satisfy it any other way, and that

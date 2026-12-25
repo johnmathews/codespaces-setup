@@ -36,10 +36,10 @@ itself) are the only phases without their own summary row.
 0    Sanity check — repo/remote/governance/worktree, classify project type
 1    CI/CD — Docker publish workflow (only if a Dockerfile/compose exists)
 2    Documentation — freshness audit vs shipped code (do NOT self-certify)
-3    Tests (pre-review) — suite green; write tests for new code
+3    Tests (pre-review) — write tests for new code; run the checks for what changed
 4    Security & Privacy — secrets/PII/.gitignore scan
 5    Code Review — architecture/robustness/security/dup/naming (loops to 0, max 2x)
-6    Tests (post-review) — re-run suite after review fixes
+6    Tests (post-review) — the one full suite run, after the review fixes
 7    Lint — detect and run the project's linter
 7a   Follow-up issues — file what this session found and did not fix, under the label scheme
 7b   Journal — write the dated entry AFTER all work phases (never before)
@@ -74,7 +74,8 @@ This applies throughout every phase below. When in doubt, search first.
   - If the project is not a git repo, **ask the user** before initializing one with `git init`. Some projects
     (notes, config directories, documentation collections) may not need git.
   - Read the repo's owner from `git remote get-url origin`. If there is **no remote at all**, ask the user to
-    confirm before creating one (default owner `johnmathews`) and pushing to it. Do **not** assume the repo
+    confirm before creating one (default owner `johnmathews`) and pushing to it. The exception is a new application
+    where the user's own policies let the agent create the repo (`golden-path` skill, PR-18). Do **not** assume the repo
     belongs to `johnmathews` — on a work project it does not, and every downstream rule that assumes it
     (registry, PR target, review expectations) is then wrong.
 - **How does this project ship?** Read the `## Shipping` section of the project's `CLAUDE.md`
@@ -229,7 +230,8 @@ For code and mixed projects:
 - **If the project contains code, it must have tests.** A project with code but no tests is a serious issue — do not
   proceed past this phase without either writing tests or getting explicit user acknowledgment that tests are being
   skipped. Create a test suite if none exists.
-- If the project has a test suite, run it and fix any failures.
+- If the project has a test suite, run the tests for what this session changed and fix any failures. **Do not run the
+  full suite here:** `/done` runs it once, in Phase 6, after the review fixes.
 - **Never pipe a test command.** `pytest -q | tail -25` reports **`tail`'s** exit code, not pytest's: the suite
   fails, the step passes, and the summary says green. The same applies to any `| head`, `| grep`, or `| tee` after a
   command whose exit status is the evidence. Either don't pipe, or set `pipefail`
@@ -240,7 +242,7 @@ For code and mixed projects:
   disagree, believe the exit code and find out why.
 - Write tests for new functionality. Tests turn uncertainty into boredom — be aggressive about coverage for new public
   interfaces and complex logic.
-- **Coverage reporting:**
+- **Coverage reporting** (for the full run in Phase 6)**:**
   - **Python (pytest):** Check whether `pytest-cov` is already configured (look for `--cov` in `addopts` in
     `pyproject.toml`, `pytest.ini`, or `setup.cfg`). If it is, just run `pytest` normally — it already collects
     coverage — then run `coverage html` to generate the HTML report from the `.coverage` file it produced. Do NOT
@@ -251,7 +253,7 @@ For code and mixed projects:
   - **Other languages:** If the test framework has a coverage equivalent (e.g., `nyc`/`c8` for JS/TS, `go test -cover`
     with `go tool cover -html`, `cargo-tarpaulin` for Rust, `JaCoCo` for Java), use it to generate an HTML coverage
     report. If no coverage tool is readily available, note the gap but do not block on it.
-- Do not proceed until all tests pass.
+- Do not proceed until these tests pass.
 
 ## Phase 4 — Security & Privacy
 
@@ -302,7 +304,12 @@ re-asserting a fresh `OK`. If a fix *did* change a documented surface, re-audit 
 
 **Skip this phase** if Phase 3 and 5 were skipped (non-code project).
 
-Run the full test suite again to validate any fixes made during code review. Do not proceed until all tests pass.
+Run the full test suite once, with coverage (Phase 3's rules on coverage and on piping apply). This is the only full
+run in `/done`, and it comes last so that it also covers the fixes made during code review. If it fails, fix the cause
+and re-run what failed until it passes. Do not proceed until all tests pass.
+
+Where CI runs on the push or pull request, leave the full browser suite to CI and run only the specs for the screens
+that changed (`~/.claude/skills/engineering-team/phases/phase-3-development.md`, "Which tests to run, and when").
 
 ## Phase 7 — Lint
 
@@ -337,6 +344,13 @@ Filing runs before the journal and the PR, so both can cite the issue numbers. I
 tracker, issues turned off, or a tracker other than GitHub or Linear), list the follow-ups in full in the Phase 9 notes
 instead, each in the body shape of §6, and mark this row `N/A` with that reason. Record each issue number or Linear
 identifier, and its labels, for Phase 9.
+
+### Decisions worth keeping as a policy
+
+If the `golden-path` skill is installed, look for a decision **the user** made or reversed this session that would apply
+to other applications too: a tool, a pattern, a product or design rule. Check it against the policy index. When it is
+new or contradicts a policy, open an issue the way that skill's §4 says, and name it in the summary. Skip an agent's own
+choices and anything that only fits this project. Never edit the policies from here.
 
 ## Phase 7b — Development Journal
 
@@ -479,8 +493,8 @@ Then branch on the `Lands by:` line Phase 0 read:
    - A required check stuck at "Expected — Waiting for status" is almost always a path-filtered workflow that never
      started. That's a repo config bug, not something to wait out — see "Making a check required" in
      `~/.claude/skills/engineering-team/references/worktree.md`.
-7. **Do not merge.** Merging is a separate, explicitly-confirmed act (`/merge-push`). A green PR is a fact about the
-   PR, not permission to merge.
+7. **Do not merge.** Merging is a separate act (`/merge-push`), and the project's `Who merges:` line says whose it is. A
+   green PR is a fact about the PR, not permission to merge.
 
 **"Don't push" narrows this to step 2 only** — commit, and report that the branch is ready. It does not cancel the
 phase, and it does not license skipping Phase 9.

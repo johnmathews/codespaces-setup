@@ -170,17 +170,20 @@ can name it.** A check that was skipped, or that cannot fail, is not evidence
 Only once Step 2 is satisfied. Run `/merge-push` to merge and clean up. It reads
 how the project lands a change from the `## Shipping` section of its `CLAUDE.md`
 (`../references/shipping.md`): squash-merge the PR once green, merge into `main`
-and push it, or a local merge with no remote. It checks for conflicts and asks
-for explicit confirmation before merging.
+and push it, or a local merge with no remote. It checks for conflicts, and asks
+for explicit confirmation unless the project lets the agent merge
+(`../references/shipping.md` §1.1).
 
 **If `/merge-push` is absent**, do the same thing by hand and say you did:
-confirm no conflicts with `main`, ask the user explicitly, then land it the way
+confirm no conflicts with `main`, ask the user explicitly (same exception), then land it the way
 the project's `Lands by:` line says: squash-merge the green PR
 (`gh pr merge --squash`), push the rebased branch to `main`, or merge locally
 where there is no remote. Then remove the worktree and delete the branch.
 
-**Merge is the irreversible step, so it is always confirmed.** Never merge
-because the PR looks ready — a green PR is a fact about the PR, not permission.
+**Merge is the irreversible step, so someone always has to have allowed it:** the
+user's "yes" to this merge, or the project's `Who merges: the agent` line with its
+conditions met. Never merge because the PR looks ready — a green PR is a fact about
+the PR, not permission.
 
 Do not consider the work complete until CI was green *and* the work is on
 `main`: on the PR before it merged, or on `main` after a direct push. When the

@@ -202,7 +202,7 @@ bar: a reader skimming it should still reach the end with the answer.
 
 ### 6.1 Budgets
 
-Starting points, not laws. Measure with `wc -w`.
+Targets, and nothing enforces them. Measure with `wc -w`.
 
 | Document | Budget |
 | --- | --- |
@@ -212,10 +212,9 @@ Starting points, not laws. Measure with `wc -w`.
 | README | **600 words** — longer means the detail belongs in `docs/` |
 | Briefing | **one screen** (`voice-registers.md` §3) |
 
-Follow the status-stamp precedent in `documentation-model.md` §8: land the
-threshold where it reds real documents on arrival, then ratchet down. **Never
-raise a budget to turn a red document green.** The red is the measurement
-working, and the overflow belongs somewhere else:
+No gate fails a document for its length: scope decides, and a long document may be
+right. When one runs well past its target, look for content that belongs somewhere
+else:
 
 | Content | Destination |
 | --- | --- |

@@ -25,9 +25,13 @@ place.
 | **RFC** | "what should we build, and why this over the alternatives?" | `docs/rfc/` | Draft → Discussion → Accepted/Rejected. **Frozen on acceptance** | the exploration and reasoning |
 | **ADR** | "what did we decide, and what does it cost?" | `docs/adr/` | Proposed → Accepted → Superseded by ADR-NNNN | the current ruling on **one** hard-to-reverse decision |
 | **Spec** | "what must the system do?" | `docs/spec/` | Living | required behaviour and contracts |
-| **Plan** | "how, and in what order, do we build it?" | `docs/spec/` or `docs/` | Living until executed, then archived | work breakdown and sequencing |
+| **Plan** | "how, and in what order, do we build it?" | `docs/specs/`, or the folder the project already uses | Living until executed, then archived | work breakdown and sequencing |
 | **Journal** | "what happened, and what bit us?" | `journal/` | **Append-only. Never edited** | **nothing** — narrative history |
 | **Explainer** | "how should I *understand* this?" | `docs/explainers/` | Living (status-stamped) | **nothing** — teaches around the sources of truth |
+
+**The design of one larger feature** is a plan's first half, and lives beside it in `docs/specs/` (never
+`docs/superpowers/specs/` in a new project). The user approves it before anything is built. Once the
+feature ships, the spec and the living docs describe it, and the design is archived.
 
 **How long each may be is a separate rule, owned by `writing-style.md` §6.** An
 RFC, an ADR, an explainer and a README are read start to finish, so each carries

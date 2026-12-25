@@ -490,7 +490,7 @@ There is no machine-readable marker contract. Instead:
   the work on names it (`~/.claude/skills/issues/references/issues.md` §10). A prompt that hands work
   on files one first if there is none.
 - **Progress:** announce work-unit starts and completions in plain prose
-  ("Starting W1: <title>", "W1 done — full suite green"). Never leave a
+  ("Starting W1: <title>", "W1 done — its checks are green"). Never leave a
   started unit unaccounted for: by the end of the session each started
   unit is either reported done or reported abandoned with a reason.
 - **Status updates:** on a long or multi-agent run, send a one-line pulse
@@ -533,7 +533,7 @@ writing or auditing docs.
 
 **How a document *reads* is a separate question, owned by
 `references/writing-style.md`:** never the first person, always the active voice.
-That file also caps how **long** a read-through document may be (§6), because a
+That file also sets a target for how **long** a read-through document should be (§6), because a
 document nobody finishes has failed.
 
 **Everything the skill writes must read as if a person wrote it**, and that
@@ -572,7 +572,7 @@ Load these on demand when their topic becomes relevant:
   heading numbering, stable IDs, and the living-document status stamp.
 - `references/writing-style.md` — how documentation should **read**: the two hard
   rules, rhythm, the machine-generated tells, the **detail budget** (§6, which
-  caps a read-through document's length and names where the cut content goes),
+  sets length targets for read-through documents and names where the cut content goes),
   and what a document must contain. Load it with `documentation-model.md`, which
   decides *which* document to write.
 - `references/voice-registers.md` — **who is reading**: the Reference register

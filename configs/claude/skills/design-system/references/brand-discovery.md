@@ -55,7 +55,7 @@ answers. Hold the mockups back only when you genuinely don't know the feeling ye
 
 ## Then write it down
 
-Write a short brand design (docs/superpowers/specs/YYYY-MM-DD-brand-design.md or the project's
+Write a short brand design (docs/specs/YYYY-MM-DD-brand-design.md or the project's
 equivalent) covering: intent and the references (what is borrowed from each, in their words), the
 layers, the chosen direction as concrete rules (palette with starting values, type, shape,
 restraint), voice, what the design system will contain (the component list is the full scope),

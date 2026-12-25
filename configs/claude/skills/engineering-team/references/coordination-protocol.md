@@ -384,7 +384,8 @@ resubmits after `CHANGES`. Not only once at the end.
 
 1. Create a throwaway coordinator-owned worktree, `eng-<plan>-integration`.
 2. Merge every gate-passing lane branch into it.
-3. Run the full test suite, build, and lint.
+3. Run the full test suite, build, and lint. The browser suite follows phase 3's
+   "Which tests to run, and when".
 4. **Green** → greenlight the merges to the human, in the recorded order.
    **Red** → attribute the failure to a seam and `ADVISE` the owning lane.
 

@@ -183,7 +183,7 @@ since the last one. Nothing is said twice: the merge is one line in
   times out" rather than "edited `auth.py`".
   - **Side work last**, as "Also: …": finished work that no DoD item covers,
     such as a side fix the user asked for or a bug found along the way. It
-    counts as done by the same rule: review passed and the full suite is green.
+    counts as done by the same rule: review passed and its checks are green.
 - **Doing** — everything happening at this moment: the unit the lead is on,
   background agents, Workflows, CI and a local server, and when each should
   finish. With no measured duration for a step, give its start time ("review

@@ -40,7 +40,27 @@ Each environment line gives three things:
 
 A project with nothing deployed writes `- **Environments:** none`.
 
-Rules for the `Check:` command:
+### 1.1 Who merges
+
+An optional line, `- **Who merges:**`, says who presses merge on the `pull request` path:
+
+- **the user** (also when the line is missing): the agent asks and waits for a clear "yes".
+- **the agent**: it merges once every required check is green on the PR and an agent that did not write
+  the change has reviewed it.
+
+Even where the agent merges, it asks first when the change:
+
+- is visible to users and the user has not seen it running (`local-stack.md` §1)
+- deletes data, or runs a migration that cannot be undone
+- changes who has access
+
+The line is the user's to give. An agent never adds "the agent" to an existing project on its own. A new
+application's section starts with what the user's own policies say, and is shown to the user with the
+plan.
+
+### 1.2 The `Check:` command
+
+Rules for it:
 
 - **It observes the environment**: a deploy run's result, a version endpoint, an image tag in
   use. "Deployed" is a claim about runtime, so a merge never ticks an environment on its own

@@ -113,6 +113,11 @@ more time than the original code-reading would have. One pass of code reading at
 prevents that cycle. If a subagent is proposing changes to a file, that subagent must have read
 the file.
 
+**Take settled choices from the user's own policies.** If the `golden-path` skill is installed, load it
+before planning a new application or feature, and before asking the user to choose a tool, a pattern or a
+design. The plan lists the policies it uses and those it departs from, with the reason. Ask the user only
+what they do not settle. A policy is no reason to migrate an existing project.
+
 Launch subagents to develop specific improvement plans for different areas
 (dispatch mechanics: `../references/team-structure.md`):
 
