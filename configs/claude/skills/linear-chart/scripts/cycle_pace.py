@@ -151,7 +151,7 @@ def render(payload: dict[str, Any], today: date, tz: ZoneInfo, points: bool) -> 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Draw one person's pacing chart for a Linear cycle, as text.")
-    parser.add_argument("--tz", default="Europe/London", help="time zone that decides which day an issue closed on")
+    parser.add_argument("--tz", default="Europe/Amsterdam", help="time zone that decides which day an issue closed on")
     parser.add_argument("--today", help="YYYY-MM-DD; defaults to today in --tz (for examples and tests)")
     parser.add_argument("--points", action="store_true", help="weigh issues by estimate (missing = 1) instead of counting them")
     args = parser.parse_args()

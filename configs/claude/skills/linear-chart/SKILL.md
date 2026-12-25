@@ -33,7 +33,7 @@ EOF
 ```
 
 If `~/.claude/skills` does not resolve, use the directory this file is in. `--tz` defaults to
-`Europe/London`. It decides which day an issue closed on. `--today YYYY-MM-DD` is only for examples.
+`Europe/Amsterdam`. It decides which day an issue closed on. `--today YYYY-MM-DD` is only for examples.
 
 What the script does, so you can explain it:
 

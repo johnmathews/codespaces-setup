@@ -89,7 +89,7 @@ should point here.
 | The shortest text that still states each fact: plain literal words, no emphasis words that add nothing, no pointers to what the reader can already see | §"Voice" | `SKILL.md` §"Writing documentation" |
 | Contrast framing ("This is X, not Y" and its variants) is banned in every register; a real misreading gets a separate plain sentence | §"Do not write" | `voice-registers.md` §"What no register changes" item 3; `SKILL.md` §"Writing documentation"; `team-structure.md` §"Output Formatting Rule" |
 | Everything is assumed to be speed-read, so lists come before prose; web pages and UIs are exempt | §"Scannable by default" | `voice-registers.md` §"What no register changes" item 5 and §"The Briefing register"; `SKILL.md` §"Writing documentation"; `team-structure.md` §"Output Formatting Rule" |
-| A read-through document carries a length budget; ratchet it down, never raise it to turn a red document green | §"Length, and the detail budget" | `documentation-model.md` §8 (the status-stamp budget this follows); `SKILL.md` §"Writing documentation" |
+| A read-through document has a length target, which no gate enforces | §"Length, and the detail budget" | `documentation-model.md` §8 (the status-stamp budget this follows); `SKILL.md` §"Writing documentation" |
 | What a document must contain where the doc model does not say, such as a README purpose in two sentences and troubleshooting grouped by error message | §"What a document must contain" | nothing else. `documentation-model.md` §1 decides *which* type to write, and stops there |
 
 ### Homed in `voice-registers.md`
@@ -157,6 +157,7 @@ should point here.
 | Invariant | Canonical home | Also stated in |
 |---|---|---|
 | Every behavioural test is seen red before its fix and the red is reported; a pin test (guarding behaviour that already works) is named as one, is seen red by breaking what it pins, and never replaces the change's own test | §"The red observation is required" | `references/general-guidelines.md` ("Revert the fix and watch the test fail") |
+| After a unit, only the checks for what it changed run locally; the full browser suite is CI's, and everything runs locally only where CI does not run on every push | §"Which tests to run, and when" | `SKILL.md` §"Progress, pausing, and completion"; `status-updates.md` |
 | Before each dispatch, the unit's hard dependencies are `done` and its acceptance criteria are written in the plan; the brief quotes them and the review judges against them | §"Implementation" | phase 2 (the **Dependencies** and **Acceptance criteria** fields); `scripts/check_plan.py` (W3, W4) |
 | An implementing subagent's brief points, by absolute path, at `request.md`, the whole plan (constraints included), the definition of done, the project's rules, and the report's summary plus the unit's cited findings, plus the lead's own notes; never the conversation transcript. The review checks the work against the constraints and `request.md` | §"Implementation" | `SKILL.md` §"The run directory" (`request.md` is created with the run); phase 1 (writes `request.md`); phase 2 (the unit's **Findings** field); `commands/prompt.md` (hand-overs carry `request.md`) |
 
@@ -173,6 +174,7 @@ should point here.
 | Invariant | Canonical home | Also stated in |
 |---|---|---|
 | How a change lands is the project's choice, read from the `Lands by:` line of its `## Shipping` section: pull request, direct push, or local only | §"1. The section a project keeps" | `commands/merge-push.md` Step 0; `commands/done.md` Phase 0 and Phase 8; phase 4 Step 3 (pointer) |
+| The user confirms every merge, unless the project's `Who merges:` line names the agent and no exception applies | §"1.1 Who merges" | `phases/phase-4-wrap-up.md` Step 3; `commands/merge-push.md` Step 2A; `commands/done.md` Phase 8a |
 | A missing section is worked out, shown and confirmed before it is saved; until then a repo with a remote lands by pull request; only `/merge-push` and `/done` write it, never the sitrep | §"2. When the section is missing" | `commands/merge-push.md` Step 0; `commands/done.md` Phase 0; the `sitrep` skill, Step 2 |
 | An environment is ticked only by its read-only `Check:` command, never by a merge | §"1. The section a project keeps" | `status-updates.md` §"Rules for each section" (Done) |
 
