@@ -29,8 +29,9 @@ the components. Get it in the person's words, then write it down as rules with e
 
 ### 1.2 The choices each project makes
 
-These differ between good projects. Decide each one, record it in `voice.md`, and apply it the
-same way everywhere.
+These differ between good projects. Take the ones that the person's policies settle (`SKILL.md`, "Then:
+take what the person has already settled"), and decide the rest. Record each in `voice.md`, and apply it
+the same way everywhere.
 
 | Choice | Options | Parkahead | Fitness Planner |
 | --- | --- | --- | --- |

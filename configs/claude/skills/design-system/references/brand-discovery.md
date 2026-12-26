@@ -7,6 +7,9 @@ what is specific to brands.
 
 ## Read first
 
+Check first that this step is needed: a policy of the person's may already name the look (`SKILL.md`,
+"Then: take what the person has already settled").
+
 Read the project's own design rules before the first question: `CLAUDE.md`/`AGENTS.md`, `docs/`
 (architecture, ADRs, accessibility or style notes), and the main stylesheet. Rules found there
 (a contrast floor, a font already chosen, "no animation", a dark-first app) are constraints on

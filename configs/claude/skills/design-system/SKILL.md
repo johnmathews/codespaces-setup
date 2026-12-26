@@ -24,6 +24,29 @@ found back to the person so they can see you read them.
 Also look at the person's other projects for precedent (which component library, which table
 library, how themes switch). Consistency with what they already run beats a fresh pick.
 
+## Then: take what the person has already settled
+
+The person may keep their own defaults for looks, layouts, components and wording as policies. Read
+them before you propose anything or write a list of questions:
+
+| What you have | Read |
+| --- | --- |
+| The `golden-path` skill | Load it, then all of its `ux.md`, and `frontend.md` or `ai.md` when the work touches them |
+| No such skill, but a `docs` MCP server | `policies:policies/ux.md` with `get_document`, following `next_offset` to the end, and the other two the same way |
+| Neither, or the server has no such file | Nothing. Say in one line that you found no saved policies, and go on |
+
+Unless its "Unless" line applies, an approved policy is an answer: use it, name it, and leave it out of
+your questions. What the person says now comes first, then the project's own rules, then the policies,
+then this skill's defaults.
+
+- **A policy names a default look for a new app:** that look is the brand. Skip step 1, and keep step 2 to
+  the component list and what this app adds or leaves out. Then start step 3 from the source the policy
+  names. If you can't open that source, ask for access to it before you write any token: a description of
+  a look does not hold its values. Step 1 is for a person who asks for a look of its own.
+- **A policy names an example component in another of the person's apps:** read its README and preview
+  before you design that component here, keep how it behaves, and draw it with this project's tokens.
+  Where the card differs from a policy, the policy wins.
+
 ## Where is the project now?
 
 Look before asking. Check for `brand/design-system/` (or a `docs/brand.md`), a Design System
@@ -34,7 +57,8 @@ already named as tokens, component folders.
 
 | State | Start at |
 | --- | --- |
-| No deliberate brand (template colours, stock fonts) | 1. Discover the brand |
+| No deliberate brand (template colours, stock fonts), and no policy names a look for it | 1. Discover the brand |
+| A new app, and a policy names its look | 2. Write the brand design, kept to the component list; then 3, from that look's source |
 | A brand, but no design system | 3. Build the design system |
 | A design system, but the app doesn't use it | 5. Bring it into the code |
 | All of it exists, and the task is a page or component | Read the system's README, then build from it (step 5 rules) |
@@ -80,6 +104,8 @@ fast iteration loops matter more to them than almost anything else here.
 - Leave the stack running and say so; stop it when they ask.
 
 ## 1. Discover the brand
+
+Only when no policy names the look, or the person asks for a look of its own.
 
 A conversation, not a form: the person's taste and the product's job are not in the code. Read
 `references/brand-discovery.md`. In short: get the feeling in their words, find out exactly which
