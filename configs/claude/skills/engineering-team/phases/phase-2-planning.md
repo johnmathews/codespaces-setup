@@ -115,7 +115,8 @@ the file.
 
 **Take settled choices from the user's own policies.** If the `golden-path` skill is installed, load it
 before planning a new application or feature, and before asking the user to choose a tool, a pattern or a
-design. The plan lists the policies it uses and those it departs from, with the reason. Ask the user only
+design. Without the skill, and with a `docs` MCP server connected, read `policies:policies/index.md` and
+the group files it points to with that server's `get_document`. The plan lists the policies it uses and those it departs from, with the reason. Ask the user only
 what they do not settle. A policy is no reason to migrate an existing project.
 
 Launch subagents to develop specific improvement plans for different areas
