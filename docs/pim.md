@@ -1,6 +1,6 @@
 # pim and pup: Azure PIM activation
 
-**Status:** active. **Last updated:** 2026-12-21. **Last verified:** 2026-12-21 (`pim --help` and each subcommand's `--help` read; `python3 tests/pim/run.py` run against a fake `az`; not yet run against the real tenant).
+**Status:** active. **Last updated:** 2026-12-29. **Last verified:** 2026-12-29 (`python3 tests/pim/run.py` run against a fake `az`; an activation through a subscription-wide group eligibility sent to the real tenant by hand, in the request shape `up` now sends, answered `Provisioned` and showed in `pim status` about 3 minutes later).
 
 > Purpose
 >
@@ -144,11 +144,16 @@ pup --role Owner --subscription 1111aaaa-2222-3333-4444-555555555555 --rg rg-app
   it is sent unchecked and Azure enforces the limit. Durations are whole
   minutes: a `--duration` under one minute exits 2, seconds in a policy
   maximum are rounded down, and a maximum under one minute counts as unknown.
-- **Group eligibilities:** only an eligibility assigned to you directly
-  (`memberType` `Direct`) is activated; when the same role and scope is listed
-  both ways, the direct one is used. A resource group whose only eligibility
-  comes through a group (`Group`, `Inherited`) fails with a line saying to
-  activate it in the portal.
+- **Group eligibilities:** a direct eligibility (`memberType` `Direct`) is
+  used when there is one. Otherwise one that comes through a group (`Group`,
+  `Inherited`) is activated for you, the way the portal does it: the request
+  names your own object ID as `principalId` (read once with
+  `az ad signed-in-user show`, since the listing names the group) and links the
+  group's eligibility schedule. The output notes it. If the object ID can't be
+  read, for example under a service principal login, that resource group
+  fails and nothing is sent for it.
+- **Activations show up late:** Azure can take a few minutes to list a new
+  activation, so `pim status` straight after `up` may not show it yet.
 - **Eligible higher up:** an eligibility at the subscription (or above) that
   covers a requested resource group is activated at the resource group, the
   narrower scope. The output names the scope the eligibility sits on.
@@ -183,7 +188,8 @@ pup --role Owner --subscription 1111aaaa-2222-3333-4444-555555555555 --rg rg-app
 | "… is not a resource group name Azure allows" | A name in `--rg` or `resource_groups` breaks Azure's naming rule (section 2), for example `..`, a `/` or a final period. Fix the name. Nothing was sent. |
 | `role = "Owner"` "grants more than Contributor" | The config names a higher role. Remove the `role` line and pass `--role Owner` when you mean it. |
 | "--duration … is shorter than a minute" | Azure takes activations in whole minutes. Pass at least `1m`. |
-| "not assigned to you directly (Azure says memberType Group …)" | The eligibility comes through a group; `pim` activates only direct ones. Activate it in the portal (PIM, My roles). |
+| "Couldn't read your own object ID (az ad signed-in-user show)" | The eligibility comes through a group, and the request has to name you. `az` couldn't read your user from Microsoft Graph: run `az login` as yourself (a service principal has no signed-in user), or activate it in the portal (PIM, My roles). |
+| `pim status` doesn't show a role `up` just activated | Azure lists a new activation after a few minutes. Run `pim status` again shortly. |
 | "It ends in Nm. For a fresh activation, run pim down …" | The activation has under 15 minutes left. Run the `pim down` it prints, then `pup` again. |
 | `down`: "not ended yet: Azure is still ending it" | Azure answered `PendingRevocation`. Run `pim status` in a minute. |
 | "--rg needs --subscription here" | The config names more than one subscription, or none. Add `--subscription ID`. |
@@ -204,6 +210,8 @@ pup --role Owner --subscription 1111aaaa-2222-3333-4444-555555555555 --rg rg-app
   `roleManagementPolicyAssignments` for the maximum duration and the rules.
 - Writes: a `roleAssignmentScheduleRequests` PUT at the resource group scope,
   `SelfActivate` for `up`, `SelfDeactivate` for `down`.
+- One Microsoft Graph read, only for an eligibility through a group:
+  `az ad signed-in-user show --query id` for the `principalId`.
 - Entra directory roles and PIM for Groups are out of scope: they use another
   API.
 

@@ -7,6 +7,7 @@ FAKE_AZ_STATE, and appends every call to FAKE_AZ_LOG as one JSON object per line
 the calls pim makes:
 
     az account list --output json
+    az ad signed-in-user show --query id --output tsv
     az rest --method GET --url https://management.azure.com/{scope}/providers/
         Microsoft.Authorization/{roleEligibilityScheduleInstances |
         roleAssignmentScheduleInstances | roleManagementPolicyAssignments}
@@ -18,6 +19,9 @@ the calls pim makes:
 State keys:
 
     subscriptions   the list `az account list` prints
+    signed_in_user  the object ID `az ad signed-in-user show` prints (default
+                    SIGNED_IN_USER); null makes it fail the way it does when
+                    Microsoft Graph refuses the read
     eligibilities   {scope: [instance, ...]}, returned for a listing at that scope
     active          {scope: [instance, ...]}, the same for assignment instances
     policies        {scope: [policy assignment, ...]}
@@ -47,8 +51,9 @@ roleDefinitionId written at the request's subscription
 A SelfActivate also needs a non-empty justification, scheduleInfo with
 startDateTime null and expiration {type AfterDuration, endDateTime null,
 duration PT<h>H<m>M}, and linkedRoleEligibilityScheduleId the bare GUID of an
-eligibility in the state for the same role and principal whose scope is the
-request's scope or above it; one that links nothing fails with
+eligibility in the state for the same role and principal (for an eligibility
+whose memberType is not Direct, the principal must be the signed-in user, as
+Azure takes the group's members) whose scope is the request's scope or above it; one that links nothing fails with
 RoleAssignmentRequestPolicyValidationFailed / EligibilityRule, as Azure does.
 A Provisioned SelfActivate is added to the state's active list, so the next
 run sees it. A SelfDeactivate needs only principalId and roleDefinitionId; when
@@ -75,6 +80,9 @@ from urllib.parse import parse_qs, urlsplit
 
 ARM = "https://management.azure.com"
 API_VERSION = "2020-10-01"
+# The signed-in user, the same as PRINCIPAL in run.py: the principal of a direct
+# eligibility and the one an activation through a group names.
+SIGNED_IN_USER = "99999999-9999-4999-8999-999999999999"
 LISTING = re.compile(
     r"^(?P<scope>.*)/providers/Microsoft\.Authorization/"
     r"(?P<kind>roleEligibilityScheduleInstances|roleAssignmentScheduleInstances|roleManagementPolicyAssignments)$"
@@ -215,7 +223,10 @@ def put_request(argv: list[str], state: dict, url: str) -> int:
                 p = item["properties"]
                 if (p["roleEligibilityScheduleId"].rsplit("/", 1)[-1].lower() == linked.lower()
                         and p["roleDefinitionId"].rsplit("/", 1)[-1].lower() == role_guid
-                        and p["principalId"] == principal and covers(p["scope"], scope)):
+                        and covers(p["scope"], scope)
+                        and (p["principalId"] == principal
+                             if p.get("memberType", "Direct") == "Direct"
+                             else principal == state.get("signed_in_user", SIGNED_IN_USER))):
                     eligibility = item
         if eligibility is None:
             return arm_error("Bad Request", "RoleAssignmentRequestPolicyValidationFailed",
@@ -261,7 +272,8 @@ def put_request(argv: list[str], state: dict, url: str) -> int:
             "properties": {
                 "scope": scope, "roleDefinitionId": role_def, "principalId": principal,
                 "linkedRoleEligibilityScheduleId": elig["roleEligibilityScheduleId"],
-                "assignmentType": "Activated", "memberType": "Direct", "status": "Provisioned",
+                "assignmentType": "Activated", "memberType": elig.get("memberType", "Direct"),
+                "status": "Provisioned",
                 "startDateTime": answer["createdOn"], "endDateTime": end.isoformat().replace("+00:00", "Z"),
                 "expandedProperties": {
                     "roleDefinition": elig["expandedProperties"]["roleDefinition"],
@@ -291,6 +303,17 @@ def main(argv: list[str]) -> int:
             print("[]")
             return 0
         print(json.dumps(state.get("subscriptions", [])))
+        return 0
+
+    if argv[:3] == ["ad", "signed-in-user", "show"]:
+        if state.get("not_logged_in"):
+            print("ERROR: Please run 'az login' to setup account.", file=sys.stderr)
+            return 1
+        user = state.get("signed_in_user", SIGNED_IN_USER)
+        if user is None:
+            print("ERROR: Insufficient privileges to complete the operation.", file=sys.stderr)
+            return 1
+        print(user)
         return 0
 
     if argv[:1] == ["rest"]:

@@ -26,6 +26,10 @@ Why it is built this way:
 - "Active" means a PIM activation: a non-null linkedRoleEligibilityScheduleId
   with an endDateTime. assignmentType is not trusted (F4).
 - `pup` is this same file: when argv[0] is named pup it runs `pim up`.
+- An eligibility that comes through a group lists the group as its principal.
+  Its activation is sent with your own object ID (`az ad signed-in-user show`)
+  as principalId, linked to the group's eligibility schedule, the request the
+  Azure portal sends. A direct eligibility is still preferred when both exist.
 
 Exit codes: 0 done (for up: every resource group asked for is active), 1 an
 Azure call failed (for up: an activation failed, or is requested but not active
@@ -580,7 +584,8 @@ class Eligibility(RoleAtScope):
     @property
     def is_direct(self) -> bool:
         """Assigned to the user, not through a group: only then is principal_id
-        the user's own. A missing memberType is taken as direct (it can't be told)."""
+        the user's own, and no lookup of the user's object ID is needed. A missing
+        memberType is taken as direct (it can't be told)."""
         return self.member_type.lower() in ("", "direct")
 
 
@@ -668,6 +673,7 @@ class Azure:
     def __init__(self) -> None:
         self._policies: dict[str, dict[str, Policy] | AzError] = {}
         self._subscriptions: list[Subscription] | None = None
+        self._user_id: str | None = None
 
     def subscriptions(self) -> list[Subscription]:
         """Enabled subscriptions of the logged-in account (`az account list`)."""
@@ -692,6 +698,19 @@ class Azure:
                               fatal=True)
             self._subscriptions = subs
         return self._subscriptions
+
+    def signed_in_user_id(self) -> str:
+        """Your own object ID: the principalId of an activation through a group
+        eligibility, whose listing names the group instead. Read once, and only
+        when such an eligibility is chosen, so direct ones need no Graph call."""
+        if self._user_id is None:
+            what = "read your own object ID (az ad signed-in-user show), which an activation through a group needs"
+            out = run_az(["ad", "signed-in-user", "show", "--query", "id", "--output", "tsv"], what).strip()
+            if not GUID.match(out):
+                raise AzError(f"Couldn't {what}: az printed {out[:60]!r}, not an object ID. A service "
+                              "principal login has no signed-in user; activate it in the Azure portal.")
+            self._user_id = out
+        return self._user_id
 
     def subscription_names(self) -> dict[str, str]:
         return {s.id: s.name for s in self.subscriptions()}
@@ -1067,24 +1086,28 @@ def plan_resource_group(role: str, rg_scope: str, rg_name: str, label: str, elig
         return Outcome(role, label, "failed",
                        f"failed: there is no eligible {role} role on this resource group or above it, so "
                        "there is nothing to activate. pim list shows what you can activate.")
+    # A direct eligibility first; one through a group only when there is none.
     direct = [e for e in matches if e.is_direct]
-    if not direct:
-        kinds = ", ".join(sorted({e.member_type for e in matches}))
-        return Outcome(matches[0].role_name, label, "failed",
-                       f"failed: your {matches[0].role_name} eligibility here is not assigned to you directly "
-                       f"(Azure says memberType {kinds}, for example it comes through a group), and pim activates "
-                       "only eligibilities assigned to you directly. Activate it in the Azure portal (PIM, My "
-                       "roles).")
-    chosen = min(direct, key=lambda e: SCOPE_RANK.get(e.scope_type, 3))
+    chosen = min(direct or matches, key=lambda e: SCOPE_RANK.get(e.scope_type, 3))
     notes: list[str] = []
     if chosen.scope.lower() == rg_scope.lower():
         rg_scope = chosen.scope  # Azure's own spelling of the name
     else:
         notes.append(f"eligible at {scope_phrase(chosen, names)}; activating at {rg_name} only")
-    if not chosen.principal_id or not chosen.schedule_guid:
+    if not chosen.schedule_guid or (chosen.is_direct and not chosen.principal_id):
         return Outcome(chosen.role_name, label, "failed",
                        "failed: Azure listed the eligibility without its principal or schedule ID, which an "
                        "activation request needs. Activate it in the Azure portal.", notes)
+    principal_id = chosen.principal_id
+    if not chosen.is_direct:
+        # The listing names the group; the request names you (the portal does the same).
+        try:
+            principal_id = ctx.azure.signed_in_user_id()
+        except AzError as exc:
+            if exc.fatal:
+                raise
+            return Outcome(chosen.role_name, label, "failed", f"failed: {exc.message}", notes)
+        notes.append(f"eligible through a group (memberType {chosen.member_type}); activating it for you")
 
     # The policy that governs a request is the one at the request's scope; when
     # Azure lists none for the role there, the eligibility's scope is the next
@@ -1129,7 +1152,7 @@ def plan_resource_group(role: str, rg_scope: str, rg_name: str, label: str, elig
     if not is_resource_group_scope(rg_scope):
         return refused_scope(chosen.role_name, label, rg_scope, notes)
     body = {"properties": {
-        "principalId": chosen.principal_id,
+        "principalId": principal_id,
         "roleDefinitionId": f"/subscriptions/{subscription_of(rg_scope)}/{AUTH_PROVIDER}/roleDefinitions/"
                             f"{chosen.role_guid}",
         "requestType": "SelfActivate",

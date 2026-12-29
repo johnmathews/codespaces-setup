@@ -235,7 +235,8 @@ class Env:
     def expect_read_only(self) -> None:
         writes = [c for c in self.calls() if c.get("method", "GET") != "GET"]
         expect(writes == [], f"a read-only path made a write: {writes}")
-        expect(all(c["argv"][:1] in (["rest"], ["account"]) for c in self.calls()),
+        expect(all(c["argv"][:1] in (["rest"], ["account"]) or c["argv"][:3] == ["ad", "signed-in-user", "show"]
+                   for c in self.calls()),
                f"an unexpected az call: {self.calls()}")
 
 
@@ -1275,7 +1276,7 @@ def group_state() -> dict:
     return {"eligibilities": elig, "policies": pol, "active": {sub_scope(SUB1): []}}
 
 
-def test_group_inherited_eligibility_is_never_the_one_activated(tmp: Path) -> None:
+def test_a_direct_eligibility_is_preferred_to_one_through_a_group(tmp: Path) -> None:
     env = Env(tmp, **group_state())
     deep = env.git_repo(CONFIG)
     out = env.run("--dry-run", cwd=deep, script=PUP)
@@ -1286,20 +1287,58 @@ def test_group_inherited_eligibility_is_never_the_one_activated(tmp: Path) -> No
     expect_activation_body(put_at(env, rg(SUB1, "rg-app-dev")), 1, "PT8H", "dev")
     expect_activation_body(put_at(env, rg(SUB1, "rg-data-dev")), 8, "PT4H", "dev")
     expect(all(p["props"]["principalId"] == PRINCIPAL for p in puts(env)), f"a group's principal was sent: {puts(env)}")
+    expect(not signed_in_user_calls(env), "the user's object ID was looked up with a direct eligibility to use")
 
-    # only group-based eligibilities: that RG fails, plainly, and nothing is sent for it
-    state = group_state()
-    state["eligibilities"][sub_scope(SUB1)] = [e for e in state["eligibilities"][sub_scope(SUB1)]
-                                               if e["properties"]["memberType"] != "Direct"]
-    env2 = Env(subdir(tmp, "two"), **state)
+
+def signed_in_user_calls(env: Env) -> list[dict]:
+    return [c for c in env.calls() if c["argv"][:3] == ["ad", "signed-in-user", "show"]]
+
+
+def group_only_state() -> dict:
+    """No direct eligibility: Contributor on the whole subscription through a group
+    (the listing names the group as principal), and an Inherited one on rg-data-dev."""
+    group = "77777777-7777-4777-8777-777777777777"
+    elig = eligibilities()
+    elig[sub_scope(SUB1)] = [
+        eligibility("Contributor", sub_scope(SUB1), 21, member_type="Group", principal=group),
+        eligibility("Contributor", rg(SUB1, "rg-data-dev"), 12, member_type="Inherited", principal=group),
+    ]
+    return {"eligibilities": elig, "active": {sub_scope(SUB1): []}}
+
+
+def test_a_group_eligibility_is_activated_for_the_signed_in_user(tmp: Path) -> None:
+    env = Env(tmp, **group_only_state())
+    deep = env.git_repo(CONFIG)
+    out = env.run("--dry-run", cwd=deep, script=PUP)
+    ok(out)
+    env.expect_read_only()
+    for name in ("rg-app-dev", "rg-data-dev"):
+        expect("would activate" in line_for(out, name), f"dry-run line: {line_for(out, name)}")
+    expect("through a group" in out.stdout, f"no note that the eligibility comes through a group:\n{out.stdout}")
+    env.log.write_text("")
+    out = env.run(cwd=deep, script=PUP)
+    ok(out)
+    expect_activation_body(put_at(env, rg(SUB1, "rg-app-dev")), 21, "PT8H", "dev")  # the subscription's, on the RG
+    expect_activation_body(put_at(env, rg(SUB1, "rg-data-dev")), 12, "PT4H", "dev")  # the RG's own, the narrowest
+    expect(all(p["props"]["principalId"] == PRINCIPAL for p in puts(env)), f"a group's principal was sent: {puts(env)}")
+    expect(len(signed_in_user_calls(env)) == 1, f"the object ID was not read exactly once: {signed_in_user_calls(env)}")
+    # the activations are listed as active on the next run
+    env.log.write_text("")
+    out = env.run(cwd=deep, script=PUP)
+    ok(out)
+    expect(puts(env) == [], f"an active resource group was activated again: {puts(env)}")
+
+
+def test_a_group_eligibility_fails_plainly_when_the_object_id_cannot_be_read(tmp: Path) -> None:
+    env = Env(tmp, **group_only_state(), signed_in_user=None)
     for args in (("--dry-run",), ()):
-        env2.log.write_text("")
-        out = env2.run(*args, "--subscription", SUB1, "--rg", "rg-data-dev", "--rg", "rg-new", script=PUP)
+        env.log.write_text("")
+        out = env.run(*args, "--subscription", SUB1, "--rg", "rg-app-dev", "--rg", "rg-data-dev", script=PUP)
         ok(out, 1)
-        for name in ("rg-data-dev", "rg-new"):
+        for name in ("rg-app-dev", "rg-data-dev"):
             line = line_for(out, name)
-            expect("failed" in line and "group" in line.lower() and "portal" in line, f"group line: {line}")
-        expect(puts(env2) == [], f"a request was sent for a group-only eligibility: {puts(env2)}")
+            expect("failed" in line and "object ID" in line and "Insufficient privileges" in line, f"line: {line}")
+        expect(puts(env) == [], f"a request was sent without the user's object ID: {puts(env)}")
         expect("2 failed" in out.stdout, f"summary:\n{out.stdout}")
 
 
