@@ -62,6 +62,7 @@ from pathlib import Path
 
 ARM = "https://management.azure.com"
 API_VERSION = "2020-10-01"
+RG_API_VERSION = "2021-04-01"  # Microsoft.Resources, for the resource group lookup
 AUTH_PROVIDER = "providers/Microsoft.Authorization"
 CONFIG_NAME = ".azure-pim.toml"
 DEFAULT_ROLE = "Contributor"
@@ -712,6 +713,18 @@ class Azure:
             self._user_id = out
         return self._user_id
 
+    def resource_group_exists(self, subscription_id: str, name: str) -> bool | None:
+        """Whether a subscription has this resource group; None when Azure
+        answers anything but yes or ResourceGroupNotFound (no read access, say)."""
+        try:
+            az_rest("GET", f"{ARM}/subscriptions/{subscription_id}/resourceGroups/{name}"
+                           f"?api-version={RG_API_VERSION}", f"look up resource group {name}")
+        except AzError as exc:
+            if exc.fatal:
+                raise
+            return False if exc.code == "ResourceGroupNotFound" else None
+        return True
+
     def subscription_names(self) -> dict[str, str]:
         return {s.id: s.name for s in self.subscriptions()}
 
@@ -1093,6 +1106,17 @@ def plan_resource_group(role: str, rg_scope: str, rg_name: str, label: str, elig
     if chosen.scope.lower() == rg_scope.lower():
         rg_scope = chosen.scope  # Azure's own spelling of the name
     else:
+        # An eligibility above the resource group matches any name, so a resource
+        # group listed under the wrong subscription is only caught by asking.
+        sub = str(subscription_of(rg_scope))
+        if ctx.azure.resource_group_exists(sub, rg_name) is False:
+            where = " or ".join(subscription_label(s.id, names) for s in ctx.azure.subscriptions()
+                                if s.id != sub and ctx.azure.resource_group_exists(s.id, rg_name))
+            hint = (f"It is in {where}: name that subscription for it instead, in {CONFIG_NAME} or with "
+                    "--subscription." if where else "Check the name.")
+            return Outcome(chosen.role_name, label, "failed",
+                           f"failed: there is no resource group {rg_name} in "
+                           f"{subscription_label(sub, names)}. {hint}")
         notes.append(f"eligible at {scope_phrase(chosen, names)}; activating at {rg_name} only")
     if not chosen.schedule_guid or (chosen.is_direct and not chosen.principal_id):
         return Outcome(chosen.role_name, label, "failed",

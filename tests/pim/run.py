@@ -1342,6 +1342,31 @@ def test_a_group_eligibility_fails_plainly_when_the_object_id_cannot_be_read(tmp
         expect("2 failed" in out.stdout, f"summary:\n{out.stdout}")
 
 
+def test_resource_group_in_another_subscription_is_named_and_not_sent(tmp: Path) -> None:
+    here, there = rg(SUB1, "rg-moved"), rg(SUB2, "rg-moved")  # Contributor covers all of SUB1
+    env = Env(subdir(tmp, "elsewhere"), **group_state(), missing_groups=[here])
+    out = env.run("--subscription", SUB1, "--rg", "rg-moved", "--rg", "rg-app-dev", script=PUP)
+    ok(out, 1)
+    line = line_for(out, "rg-moved")
+    expect("failed" in line and "no resource group rg-moved" in line and SUB2 in line and "Data Sub" in line,
+           f"wrong-subscription line: {line}")
+    expect([p["scope"] for p in puts(env)] == [rg(SUB1, "rg-app-dev")], f"PUTs: {puts(env)}")
+
+    env = Env(subdir(tmp, "nowhere"), **group_state(), missing_groups=[here, there])
+    out = env.run("--subscription", SUB1, "--rg", "rg-moved", script=PUP)
+    ok(out, 1)
+    line = line_for(out, "rg-moved")
+    expect("no resource group rg-moved" in line and SUB2 not in line, f"missing-everywhere line: {line}")
+    expect(puts(env) == [], f"PUTs: {puts(env)}")
+
+    # no read access is not "missing": the request is still sent
+    env = Env(subdir(tmp, "unreadable"), **group_state(), errors={"/resourceGroups/rg-moved?": {
+        "http": "Forbidden", "code": "AuthorizationFailed", "message": "no read access"}})
+    out = env.run("--subscription", SUB1, "--rg", "rg-moved", script=PUP)
+    ok(out)
+    expect(len(puts(env)) == 1, f"PUTs: {puts(env)}")
+
+
 def test_deactivation_note_follows_the_request_wider_field(tmp: Path) -> None:
     pim = load_pim()
     outcome_type = pim.Outcome

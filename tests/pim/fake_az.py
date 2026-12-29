@@ -8,6 +8,8 @@ the calls pim makes:
 
     az account list --output json
     az ad signed-in-user show --query id --output tsv
+    az rest --method GET --url https://management.azure.com/subscriptions/{id}/
+        resourceGroups/{name}?api-version=2021-04-01 --output json
     az rest --method GET --url https://management.azure.com/{scope}/providers/
         Microsoft.Authorization/{roleEligibilityScheduleInstances |
         roleAssignmentScheduleInstances | roleManagementPolicyAssignments}
@@ -25,6 +27,8 @@ State keys:
     eligibilities   {scope: [instance, ...]}, returned for a listing at that scope
     active          {scope: [instance, ...]}, the same for assignment instances
     policies        {scope: [policy assignment, ...]}
+    missing_groups  [resource group scope, ...]: a GET of one answers
+                    ResourceGroupNotFound; any other resource group exists
     page_size       if set, listings come back in pages of this size, linked by
                     nextLink, the way ARM pages them
     not_logged_in   true makes every call fail the way a logged-out az does
@@ -87,6 +91,7 @@ LISTING = re.compile(
     r"^(?P<scope>.*)/providers/Microsoft\.Authorization/"
     r"(?P<kind>roleEligibilityScheduleInstances|roleAssignmentScheduleInstances|roleManagementPolicyAssignments)$"
 )
+RESOURCE_GROUP = re.compile(r"^/subscriptions/[^/]+/resourceGroups/(?P<name>[^/]+)$", re.IGNORECASE)
 REQUEST = re.compile(
     r"^(?P<scope>.*)/providers/Microsoft\.Authorization/roleAssignmentScheduleRequests/(?P<name>[^/]+)$"
 )
@@ -134,6 +139,15 @@ def rest(argv: list[str], state: dict, method: str, url: str) -> int:
 
     parts = urlsplit(url)
     query = parse_qs(parts.query)
+    group = RESOURCE_GROUP.match(parts.path)
+    if group is not None:
+        if query.get("api-version") != ["2021-04-01"]:
+            return unsupported(argv, "resource group api-version")
+        if parts.path.lower() in [m.lower() for m in state.get("missing_groups", [])]:
+            return arm_error("Not Found", "ResourceGroupNotFound",
+                             f"Resource group '{group['name']}' could not be found.")
+        print(json.dumps({"id": parts.path, "name": group["name"]}))
+        return 0
     match = LISTING.match(parts.path)
     if match is None:
         return unsupported(argv, "unknown path")
