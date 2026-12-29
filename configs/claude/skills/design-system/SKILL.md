@@ -234,7 +234,9 @@ making visual changes start as a mockup.
   (`references/voice.md` §3): a button is a verb and its object, an error says what happened and
   what to do, a headline says what the product does for the reader. One idea per sentence,
   concrete nouns, no hype.
-
+- **An app's screen explains itself.** No line under a title that says what a page, panel or chart is for.
+  Fix the title or the layout, and put what is still worth explaining in a tooltip on a small "i"
+  (`references/voice.md` §3.1). This holds in mockups and component previews too.
 - **Contrast is measured, not eyeballed**, in every theme. The mockup's grey usually fails on a
   tile by a hair; fix it by one step and record the change.
 - **A meaningful colour means one thing.** If a colour carries a state (free, error), it never

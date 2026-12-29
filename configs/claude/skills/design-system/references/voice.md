@@ -48,8 +48,8 @@ the same way everywhere.
 Every surface follows these unless its own section says otherwise.
 
 - **Lead with the thing.** The first sentence says what this is or what happened. No warm-up and
-  no "this page describes". A scope line is different, and welcome. Once the thing is named, say
-  what this covers and what it does not.
+  no "this page describes". In a document, a scope line is different, and welcome. Once the thing is
+  named, say what this covers and what it does not. A screen gets no such line (§3.1).
 - **One idea per sentence.** A sentence that joins two claims of different kinds with "and", or
   bolts a second clause on with a colon, is two sentences.
 - **No semicolons and no em dashes.** Use a full stop, a comma or brackets. A colon introduces a
@@ -87,8 +87,17 @@ and drops the closing pointer.
 
 Each surface has a job, and the job sets the rhythm. §4 gives the numbers.
 
-### 3.1 Controls: buttons, links, labels, menus
+### 3.1 Panels and controls: titles, buttons, links, labels, menus
 
+- **No line that explains a page, panel or chart.** "See how your spending changes over time" under a
+  title is clutter, and reads as if an AI wrote it. A screen should be obvious without it, so fix the
+  title or the layout first. "Spending by month" needs no explanation. A landing page is the
+  exception: it sells, and has a subhead (§3.4).
+- **What is still worth explaining goes in a tooltip**, on a small "i" beside the title: how a figure
+  is worked out, or what a state means. One or two sentences. It opens on hover, focus and press,
+  because a phone has no hover, and the button has a name ("About the total").
+- **What a person must know before acting stays on the screen**: an unusual effect, an error, a price,
+  consent. That is a warning or a fact, not an explanation of the panel.
 - **A button is a verb and its object, naming the result.** "Create account", "Delete exercise",
   "Send link". Never "Submit", "OK", "Yes", "Confirm" or "Click here".
 - **The same verb all the way through.** The heading says "Edit exercise", so the button says
@@ -98,7 +107,8 @@ Each surface has a job, and the job sets the rhythm. §4 gives the numbers.
 - **A label is a noun phrase**, with no colon after it and no "Please" before it. It stays visible
   above the field. A placeholder shows an example or a format ("name@example.com"), never the
   label.
-- **A hint is one sentence** that says what the value changes or what format it takes.
+- **A hint under a field is rare.** Use one only when the label can't say what the value changes or
+  what format it takes. It is one sentence.
 - **An icon button's accessible name is the words a text button would show**, plus the context
   the icon gets from its position: "Edit Push-ups", not "Pencil".
 
@@ -107,9 +117,9 @@ Each surface has a job, and the job sets the rhythm. §4 gives the numbers.
 - **Section headings name what they control**: "Appearance", "Planner", "Your data", "Account".
 - **A switch's label states the on state, positively.** "Show weekly totals", never "Hide weekly
   totals" or "Don't show". The switch itself says on or off.
-- **The hint says the effect**, in a sentence or two, including what it never does. "Export saves
-  everything to a file. Import adds a file's plans and marks to yours and never deletes anything."
-  (Fitness Planner's Your data section)
+- **A hint, where the label isn't enough, says the effect**, in a sentence or two, including what it
+  never does. "Export saves everything to a file. Import adds a file's plans and marks to yours and
+  never deletes anything." (Fitness Planner's Your data section)
 - **A control that applies at once has no Save button**, and the page doesn't mention saving.
   Mixing instant and saved controls on one page is a design bug, not a copy problem.
 - **An account action names its consequence**, before the button and in it. "Signing out removes
@@ -212,7 +222,8 @@ language against them.
 | Button | 1 to 3 words | verb + object | nothing |
 | Link on its own line | 2 to 5 words | where it goes | nothing |
 | Field label | 1 to 4 words | noun phrase | nothing, no colon |
-| Hint | one sentence, under 15 words | what it changes | full stop |
+| Hint, where the label isn't enough | one sentence, under 15 words | what it changes | full stop |
+| Tooltip on an "i" | one or two sentences | how a figure is worked out, what a state means | full stop |
 | Error | one or two sentences | what happened, what to do | full stop |
 | Toast | one sentence, under 80 characters | the fact | full stop |
 | Dialog title | under 8 words | the question, with its verb | question mark |
